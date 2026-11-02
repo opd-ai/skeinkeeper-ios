@@ -1,0 +1,267 @@
+//
+//  YarnDetailView.swift
+//  Untitled3
+//
+
+import SwiftUI
+
+struct YarnDetailView: View {
+    let entryID: UUID
+    @ObservedObject var store: StashStore
+
+    @Environment(\.dismiss) private var dismiss
+    @State private var showEdit = false
+    @State private var showDeleteConfirm = false
+    @State private var selectedPhotoIndex = 0
+
+    private var entry: YarnEntry? {
+        store.entries.first { $0.id == entryID }
+    }
+
+    var body: some View {
+        Group {
+            if let entry {
+                content(for: entry)
+            } else {
+                Color.clear.onAppear { dismiss() }
+            }
+        }
+        .sheet(isPresented: $showEdit) {
+            if let entry {
+                YarnEditView(store: store, existing: entry)
+            }
+        }
+        .confirmationDialog(
+            "Delete this yarn entry?",
+            isPresented: $showDeleteConfirm,
+            titleVisibility: .visible
+        ) {
+            Button("Delete entry", role: .destructive) {
+                if let entry {
+                    store.delete(entry)
+                }
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("This removes the yarn and its photos from your stash. It can't be undone.")
+        }
+    }
+
+    private func content(for entry: YarnEntry) -> some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
+                photoCarousel(for: entry)
+                titleBlock(for: entry)
+                amountCard(for: entry)
+                factsCard(for: entry)
+                if !entry.notes.isEmpty {
+                    notesCard(for: entry)
+                }
+            }
+            .padding(16)
+            .padding(.bottom, 32)
+        }
+        .background(Theme.cream.ignoresSafeArea())
+        .navigationTitle(entry.name.isEmpty ? "Yarn" : entry.name)
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                Menu {
+                    Button {
+                        showEdit = true
+                    } label: {
+                        Label("Edit", systemImage: "pencil")
+                    }
+                    Button(role: .destructive) {
+                        showDeleteConfirm = true
+                    } label: {
+                        Label("Delete", systemImage: "trash")
+                    }
+                } label: {
+                    Image(systemName: "ellipsis.circle")
+                        .font(.body)
+                }
+            }
+        }
+        .preferredColorScheme(.light)
+        .tint(Theme.teal)
+    }
+
+    // MARK: Sections
+
+    private func photoCarousel(for entry: YarnEntry) -> some View {
+        Group {
+            if !entry.photoFiles.isEmpty {
+                TabView(selection: $selectedPhotoIndex) {
+                    ForEach(Array(entry.photoFiles.enumerated()), id: \.offset) { index, file in
+                        PhotoThumb(store: store, fileName: file)
+                            .tag(index)
+                    }
+                }
+                .tabViewStyle(.page(indexDisplayMode: entry.photoFiles.count > 1 ? .automatic : .never))
+                .frame(height: 260)
+                .clipShape(RoundedRectangle(cornerRadius: 22))
+                .shadow(color: .black.opacity(0.06), radius: 8, y: 4)
+            }
+        }
+    }
+
+    private func titleBlock(for entry: YarnEntry) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 8) {
+                if entry.isLeftover {
+                    Text("Leftover")
+                        .font(.caption.weight(.bold))
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 3)
+                        .background(Capsule().fill(Theme.terracottaSoft))
+                        .foregroundStyle(Theme.terracotta)
+                }
+                Text(entry.displayWeight)
+                    .font(.caption.weight(.bold))
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 3)
+                    .background(Capsule().fill(Theme.tealSoft))
+                    .foregroundStyle(Theme.teal)
+            }
+            if !entry.fiber.isEmpty {
+                Text(entry.fiber)
+                    .font(.subheadline)
+                    .foregroundStyle(Theme.muted)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func amountCard(for entry: YarnEntry) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text("Approximately remaining")
+                .font(.caption)
+                .foregroundStyle(Theme.muted)
+            HStack(alignment: .firstTextBaseline, spacing: 6) {
+                Text("\(entry.formattedAmount)")
+                    .font(.system(size: 40, weight: .bold, design: .serif))
+                    .foregroundStyle(Theme.ink)
+                Text(entry.unit.rawValue)
+                    .font(.title3.weight(.semibold))
+                    .foregroundStyle(Theme.teal)
+                Spacer()
+                if entry.unit.family == .weight {
+                    let kg = entry.unit.convert(entry.amount, to: .grams) / 1000
+                    Text(String(format: "%.2f kg", kg))
+                        .font(.subheadline)
+                        .foregroundStyle(Theme.muted)
+                } else {
+                    let yd = entry.unit.convert(entry.amount, to: .yards)
+                    Text(String(format: "≈ %.0f yd", yd))
+                        .font(.subheadline)
+                        .foregroundStyle(Theme.muted)
+                }
+            }
+            Text("Based on what you entered — an estimate, not a measurement.")
+                .font(.caption2)
+                .foregroundStyle(Theme.muted)
+
+            let reserved = store.reservedAmount(for: entry)
+            if reserved > 0.001 {
+                Divider()
+                    .padding(.vertical, 6)
+                HStack {
+                    Text("Reserved for projects")
+                        .font(.subheadline)
+                        .foregroundStyle(Theme.muted)
+                    Spacer()
+                    Text("≈ \(YarnEntry.formatAmount(reserved)) \(entry.unit.rawValue)")
+                        .font(.subheadline.weight(.medium))
+                        .foregroundStyle(Theme.terracotta)
+                }
+                HStack {
+                    Text("Available")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(Theme.teal)
+                    Spacer()
+                    Text("≈ \(YarnEntry.formatAmount(store.availableAmount(for: entry))) \(entry.unit.rawValue)")
+                        .font(.subheadline.weight(.bold))
+                        .foregroundStyle(Theme.teal)
+                }
+            }
+        }
+        .padding(14)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(RoundedRectangle(cornerRadius: 18).fill(Theme.card))
+        .shadow(color: .black.opacity(0.05), radius: 6, y: 3)
+    }
+
+    private func factsCard(for entry: YarnEntry) -> some View {
+        VStack(spacing: 0) {
+            factRow("Weight", value: entry.displayWeight)
+            Divider()
+            factRow("Fiber", value: entry.fiber.isEmpty ? "Not set" : entry.fiber)
+            Divider()
+            colorRow(for: entry)
+            if !entry.photoFiles.isEmpty && entry.photoFiles.count > 1 {
+                Divider()
+                factRow("Photos", value: "\(entry.photoFiles.count)")
+            }
+        }
+        .background(RoundedRectangle(cornerRadius: 18).fill(Theme.card))
+        .clipShape(RoundedRectangle(cornerRadius: 18))
+        .shadow(color: .black.opacity(0.05), radius: 6, y: 3)
+    }
+
+    private func factRow(_ label: String, value: String) -> some View {
+        HStack {
+            Text(label)
+                .font(.subheadline)
+                .foregroundStyle(Theme.muted)
+            Spacer()
+            Text(value)
+                .font(.subheadline.weight(.medium))
+                .foregroundStyle(Theme.ink)
+                .multilineTextAlignment(.trailing)
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 11)
+    }
+
+    private func colorRow(for entry: YarnEntry) -> some View {
+        HStack {
+            Text("Color")
+                .font(.subheadline)
+                .foregroundStyle(Theme.muted)
+            Spacer()
+            HStack(spacing: 6) {
+                Text("\(entry.colorName)")
+                    .font(.subheadline.weight(.medium))
+                    .foregroundStyle(Theme.ink)
+                Circle()
+                    .fill(entry.colorPreset?.color ?? Theme.muted)
+                    .frame(width: 18, height: 18)
+                    .overlay(Circle().strokeBorder(.white, lineWidth: 2))
+            }
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 11)
+    }
+
+    private func notesCard(for entry: YarnEntry) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text("Notes")
+                .font(.caption)
+                .foregroundStyle(Theme.muted)
+            Text(entry.notes)
+                .font(.subheadline)
+                .foregroundStyle(Theme.ink)
+        }
+        .padding(14)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(RoundedRectangle(cornerRadius: 18).fill(Theme.card))
+        .shadow(color: .black.opacity(0.05), radius: 6, y: 3)
+    }
+}
+
+#Preview {
+    NavigationStack {
+        YarnDetailView(entryID: UUID(), store: StashStore())
+    }
+}

@@ -1,0 +1,274 @@
+//
+//  ProjectsView.swift
+//  Untitled3
+//
+
+import SwiftUI
+
+struct ProjectsView: View {
+    @ObservedObject var store: StashStore
+    @State private var showAdd = false
+
+    private var activeProjects: [Project] {
+        store.projects.filter { !$0.isFinished }
+    }
+
+    private var finishedProjects: [Project] {
+        store.projects.filter { $0.isFinished }
+    }
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 16) {
+                    header
+
+                    if store.projects.isEmpty {
+                        emptyProjects
+                    } else {
+                        if !activeProjects.isEmpty {
+                            projectSection(title: "In progress", projects: activeProjects)
+                        }
+                        if !finishedProjects.isEmpty {
+                            projectSection(title: "Finished", projects: finishedProjects)
+                        }
+                    }
+                }
+                .padding(.horizontal, 16)
+                .padding(.bottom, 32)
+            }
+            .background(Theme.cream.ignoresSafeArea())
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button {
+                        showAdd = true
+                    } label: {
+                        Image(systemName: "plus.circle.fill")
+                            .font(.title3)
+                            .foregroundStyle(Theme.terracotta)
+                    }
+                    .accessibilityLabel("Add project")
+                }
+            }
+            .sheet(isPresented: $showAdd) {
+                ProjectEditView(store: store, existing: nil)
+            }
+        }
+        .preferredColorScheme(.light)
+        .tint(Theme.teal)
+    }
+
+    // MARK: Sections
+
+    private var header: some View {
+        VStack(alignment: .leading, spacing: 3) {
+            Text("Projects")
+                .font(.system(.largeTitle, design: .serif).weight(.bold))
+                .foregroundStyle(Theme.ink)
+            Text("\(activeProjects.count) in progress · \(finishedProjects.count) finished")
+                .font(.subheadline)
+                .foregroundStyle(Theme.muted)
+        }
+        .padding(.top, 8)
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func projectSection(title: String, projects: [Project]) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text(title)
+                .font(.headline)
+                .foregroundStyle(Theme.ink)
+            VStack(spacing: 10) {
+                ForEach(projects) { project in
+                    NavigationLink {
+                        ProjectDetailView(projectID: project.id, store: store)
+                    } label: {
+                        ProjectRowView(project: project, store: store)
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+        }
+    }
+
+    private var emptyProjects: some View {
+        VStack(spacing: 14) {
+            Image(systemName: "checklist")
+                .font(.system(size: 44))
+                .foregroundStyle(Theme.teal)
+            Text("Plan your next project")
+                .font(.title3.weight(.semibold))
+                .foregroundStyle(Theme.ink)
+            Text("Create a project, reserve the yarn you'll use, and mark it finished when you're done — the yarn you used is subtracted from your stash.")
+                .font(.subheadline)
+                .foregroundStyle(Theme.muted)
+                .multilineTextAlignment(.center)
+            Button {
+                showAdd = true
+            } label: {
+                Label("New project", systemImage: "plus")
+                    .font(.subheadline.weight(.semibold))
+                    .padding(.horizontal, 18)
+                    .padding(.vertical, 10)
+                    .background(Capsule().fill(Theme.terracotta))
+                    .foregroundStyle(.white)
+            }
+        }
+        .padding(.vertical, 56)
+        .padding(.horizontal, 16)
+        .frame(maxWidth: .infinity)
+        .background(RoundedRectangle(cornerRadius: 22).fill(Theme.card))
+        .padding(.top, 24)
+    }
+}
+
+// MARK: - Row
+
+struct ProjectRowView: View {
+    let project: Project
+    @ObservedObject var store: StashStore
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Text(project.name.isEmpty ? "Untitled project" : project.name)
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(Theme.ink)
+                .lineLimit(1)
+            Spacer()
+            if project.isFinished {
+                Text("Done")
+                    .font(.caption2.weight(.bold))
+                    .padding(.horizontal, 7)
+                    .padding(.vertical, 3)
+                    .background(Capsule().fill(Theme.tealSoft))
+                    .foregroundStyle(Theme.teal)
+            } else if !project.reservations.isEmpty {
+                Text("\(project.reservations.count) reserved")
+                    .font(.caption2.weight(.semibold))
+                    .padding(.horizontal, 7)
+                    .padding(.vertical, 3)
+                    .background(Capsule().fill(Theme.terracottaSoft))
+                    .foregroundStyle(Theme.terracotta)
+            }
+            Text(project.craft.rawValue)
+                .font(.caption2.weight(.semibold))
+                .padding(.horizontal, 7)
+                .padding(.vertical, 3)
+                .background(Capsule().fill(Theme.tealSoft))
+                .foregroundStyle(Theme.teal)
+        }
+        .padding(14)
+        .background(RoundedRectangle(cornerRadius: 16).fill(Theme.card))
+        .shadow(color: .black.opacity(0.05), radius: 5, y: 2)
+    }
+}
+
+// MARK: - Create / edit project
+
+struct ProjectEditView: View {
+    @Environment(\.dismiss) private var dismiss
+    @ObservedObject var store: StashStore
+    let existing: Project?
+
+    @State private var name = ""
+    @State private var craft: Craft = .knit
+    @State private var targetText = ""
+    @State private var targetUnit: AmountUnit = .meters
+    @State private var loadedExisting = false
+
+    private var targetValue: Double? {
+        let trimmed = targetText.trimmingCharacters(in: .whitespaces)
+        guard !trimmed.isEmpty, let value = Double(trimmed.replacingOccurrences(of: ",", with: ".")), value > 0 else {
+            return nil
+        }
+        return value
+    }
+
+    private var canSave: Bool {
+        !name.trimmingCharacters(in: .whitespaces).isEmpty
+    }
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section("Project") {
+                    TextField("Project name (e.g. Stripey socks)", text: $name)
+                    Picker("Craft", selection: $craft) {
+                        ForEach(Craft.allCases) { craft in
+                            Text(craft.rawValue).tag(craft)
+                        }
+                    }
+                    .pickerStyle(.segmented)
+                }
+                Section {
+                    HStack {
+                        Text("Target")
+                        Spacer()
+                        TextField("Optional", text: $targetText)
+                            .keyboardType(.decimalPad)
+                            .multilineTextAlignment(.trailing)
+                            .frame(width: 90)
+                    }
+                    Picker("Target unit", selection: $targetUnit) {
+                        ForEach(AmountUnit.allCases) { unit in
+                            Text(unit.rawValue).tag(unit)
+                        }
+                    }
+                    .pickerStyle(.segmented)
+                } footer: {
+                    Text("Estimates depend on the data you enter and your gauge — a target is a guide, not a guarantee.")
+                }
+            }
+            .scrollContentBackground(.hidden)
+            .background(Theme.cream)
+            .navigationTitle(existing == nil ? "New Project" : "Edit Project")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .topBarLeading) {
+                    Button("Cancel") { dismiss() }
+                }
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button("Save") { save() }
+                        .font(.body.weight(.semibold))
+                        .disabled(!canSave)
+                }
+            }
+            .onAppear { populate() }
+        }
+        .preferredColorScheme(.light)
+        .tint(Theme.teal)
+    }
+
+    private func populate() {
+        guard !loadedExisting, let project = existing else {
+            loadedExisting = true
+            return
+        }
+        name = project.name
+        craft = project.craft
+        if let amount = project.targetAmount {
+            targetText = YarnEntry.formatAmount(amount)
+            targetUnit = project.targetUnit
+        }
+        loadedExisting = true
+    }
+
+    private func save() {
+        var project = existing ?? Project()
+        project.name = name.trimmingCharacters(in: .whitespaces)
+        project.craft = craft
+        project.targetAmount = targetValue
+        project.targetUnit = targetUnit
+
+        if existing == nil {
+            store.addProject(project)
+        } else {
+            store.updateProject(project)
+        }
+        dismiss()
+    }
+}
+
+#Preview {
+    ProjectsView(store: StashStore())
+}

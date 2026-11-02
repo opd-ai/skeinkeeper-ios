@@ -8,18 +8,20 @@
 import SwiftUI
 
 struct ContentView: View {
+    @StateObject private var store = StashStore()
+
     var body: some View {
-        VStack {
-            Image(systemName: "checkmark.seal.fill")
-                .imageScale(.large)
-                .foregroundStyle(.tint)
-                .font(.title)
-                .padding()
-            Text("Untitled3 running.")
-                .font(.title)
-                .padding()
+        TabView {
+            StashHomeView(store: store)
+                .tabItem {
+                    Label("Stash", systemImage: "tortoise.fill")
+                }
+            ProjectsView(store: store)
+                .tabItem {
+                    Label("Projects", systemImage: "checklist")
+                }
         }
-        .padding()
+        .tint(Theme.teal)
     }
 }
 

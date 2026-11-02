@@ -1,0 +1,264 @@
+//
+//  YarnEditView.swift
+//  Untitled3
+//
+
+import SwiftUI
+import PhotosUI
+
+struct YarnEditView: View {
+    @Environment(\.dismiss) private var dismiss
+    @ObservedObject var store: StashStore
+    let existing: YarnEntry?
+
+    @State private var name = ""
+    @State private var weight: YarnWeight = .worsted
+    @State private var customWeight = ""
+    @State private var fiber = ""
+    @State private var colorPresetName = YarnColorPreset.all[0].name
+    @State private var amountText = ""
+    @State private var unit: AmountUnit = .grams
+    @State private var isLeftover = false
+    @State private var notes = ""
+    @State private var photoFiles: [String] = []
+    @State private var removedPhotoFiles: [String] = []
+    @State private var pickerItems: [PhotosPickerItem] = []
+    @State private var loadedExisting = false
+
+    private var amountValue: Double? {
+        let trimmed = amountText.trimmingCharacters(in: .whitespaces)
+        guard !trimmed.isEmpty, let value = Double(trimmed.replacingOccurrences(of: ",", with: ".")) else {
+            return nil
+        }
+        return value >= 0 ? value : nil
+    }
+
+    private var canSave: Bool {
+        !name.trimmingCharacters(in: .whitespaces).isEmpty && amountValue != nil
+    }
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                detailsSection
+                colorSection
+                amountSection
+                photosSection
+                notesSection
+            }
+            .scrollContentBackground(.hidden)
+            .background(Theme.cream)
+            .navigationTitle(existing == nil ? "Add Yarn" : "Edit Yarn")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .topBarLeading) {
+                    Button("Cancel") { dismiss() }
+                }
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button("Save") { save() }
+                        .font(.body.weight(.semibold))
+                        .disabled(!canSave)
+                }
+            }
+            .onAppear { populate() }
+            .onChange(of: pickerItems) { _, newItems in
+                handlePickedPhotos(newItems)
+            }
+        }
+        .preferredColorScheme(.light)
+        .tint(Theme.teal)
+    }
+
+    // MARK: Sections
+
+    private var detailsSection: some View {
+        Section("Details") {
+            TextField("Yarn name (e.g. Malabrigo Ríos)", text: $name)
+
+            Picker("Weight", selection: $weight) {
+                ForEach(YarnWeight.allCases) { weight in
+                    Text(weight.rawValue).tag(weight)
+                }
+            }
+
+            if weight == .custom {
+                TextField("Describe the weight (e.g. 8-ply)", text: $customWeight)
+            }
+
+            TextField("Fiber (e.g. 100% Merino)", text: $fiber)
+
+            Toggle(isOn: $isLeftover) {
+                Text("This is a leftover or partial skein")
+            }
+        }
+    }
+
+    private var colorSection: some View {
+        Section("Color") {
+            let selected = YarnColorPreset.preset(named: colorPresetName)
+            HStack(spacing: 10) {
+                Circle()
+                    .fill(selected?.color ?? Theme.teal)
+                    .frame(width: 28, height: 28)
+                Text("\(colorPresetName) · \(selected?.family ?? "Other")")
+                    .font(.subheadline)
+                    .foregroundStyle(Theme.muted)
+            }
+
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 6), spacing: 12) {
+                ForEach(YarnColorPreset.all) { preset in
+                    Button {
+                        colorPresetName = preset.name
+                    } label: {
+                        ZStack {
+                            Circle()
+                                .fill(preset.color)
+                                .frame(width: 40, height: 40)
+                            if colorPresetName == preset.name {
+                                Circle()
+                                    .strokeBorder(Theme.teal, lineWidth: 2.5)
+                                    .frame(width: 46, height: 46)
+                            }
+                        }
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            .padding(.vertical, 4)
+        }
+    }
+
+    private var amountSection: some View {
+        Section {
+            HStack {
+                Text("Remaining")
+                Spacer()
+                TextField("0", text: $amountText)
+                    .keyboardType(.decimalPad)
+                    .multilineTextAlignment(.trailing)
+                    .frame(width: 90)
+            }
+            Picker("Unit", selection: $unit) {
+                ForEach(AmountUnit.allCases) { unit in
+                    Text(unit.rawValue).tag(unit)
+                }
+            }
+            .pickerStyle(.segmented)
+        } footer: {
+            Text("Approximate is fine — enter what you believe is left. These figures are user-entered estimates and aren't measured by the app.")
+        }
+    }
+
+    private var photosSection: some View {
+        Section("Photos") {
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 4), spacing: 10) {
+                ForEach(photoFiles, id: \.self) { file in
+                    PhotoThumb(store: store, fileName: file)
+                        .frame(height: 72)
+                        .clipShape(RoundedRectangle(cornerRadius: 10))
+                        .overlay(alignment: .topTrailing) {
+                            Button {
+                                removePhoto(file)
+                            } label: {
+                                Image(systemName: "xmark.circle.fill")
+                                    .font(.body)
+                                    .foregroundStyle(.white, .black.opacity(0.55))
+                            }
+                            .padding(4)
+                        }
+                }
+
+                PhotosPicker(selection: $pickerItems, maxSelectionCount: 6, matching: .images) {
+                    VStack(spacing: 4) {
+                        Image(systemName: "photo.on.rectangle.angled")
+                            .font(.title3)
+                        Text("Add")
+                            .font(.caption2.weight(.medium))
+                    }
+                    .foregroundStyle(Theme.teal)
+                    .frame(height: 72)
+                    .frame(maxWidth: .infinity)
+                    .background(
+                        RoundedRectangle(cornerRadius: 10)
+                            .fill(Theme.tealSoft)
+                    )
+                }
+            }
+            .padding(.vertical, 4)
+        }
+    }
+
+    private var notesSection: some View {
+        Section("Notes") {
+            TextField("Dye lot, source, anything worth remembering", text: $notes, axis: .vertical)
+                .lineLimit(2...5)
+        }
+    }
+
+    // MARK: Actions
+
+    private func populate() {
+        guard !loadedExisting, let entry = existing else {
+            loadedExisting = true
+            return
+        }
+        name = entry.name
+        weight = entry.weight
+        customWeight = entry.customWeight
+        fiber = entry.fiber
+        colorPresetName = entry.colorName
+        amountText = YarnEntry.formatAmount(entry.amount)
+        unit = entry.unit
+        isLeftover = entry.isLeftover
+        notes = entry.notes
+        photoFiles = entry.photoFiles
+        loadedExisting = true
+    }
+
+    private func handlePickedPhotos(_ items: [PhotosPickerItem]) {
+        guard !items.isEmpty else { return }
+        Task {
+            var newFiles: [String] = []
+            for item in items {
+                if let data = try? await item.loadTransferable(type: Data.self),
+                   let file = store.savePhotoData(data) {
+                    newFiles.append(file)
+                }
+            }
+            photoFiles.append(contentsOf: newFiles)
+            pickerItems = []
+        }
+    }
+
+    private func removePhoto(_ file: String) {
+        photoFiles.removeAll { $0 == file }
+        removedPhotoFiles.append(file)
+    }
+
+    private func save() {
+        guard let amount = amountValue else { return }
+        var entry = existing ?? YarnEntry()
+        entry.name = name.trimmingCharacters(in: .whitespaces)
+        entry.weight = weight
+        entry.customWeight = customWeight
+        entry.fiber = fiber.trimmingCharacters(in: .whitespaces)
+        entry.colorName = colorPresetName
+        entry.amount = amount
+        entry.unit = unit
+        entry.isLeftover = isLeftover
+        entry.notes = notes
+        entry.photoFiles = photoFiles
+
+        if existing == nil {
+            store.add(entry)
+        } else {
+            removedPhotoFiles.forEach { store.deletePhotoFile($0) }
+            store.update(entry)
+        }
+        dismiss()
+    }
+}
+
+#Preview {
+    YarnEditView(store: StashStore(), existing: nil)
+}
