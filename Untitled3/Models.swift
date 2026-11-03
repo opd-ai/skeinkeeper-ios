@@ -140,6 +140,17 @@ struct Reservation: Identifiable, Codable, Equatable {
     var unit: AmountUnit
 }
 
+/// One yarn a finished project consumed, recorded when it was finished.
+struct ConsumedYarn: Codable, Equatable {
+    var entryID: UUID
+    var name: String
+    var weight: YarnWeight
+    var colorName: String
+    var amount: Double
+    var unit: AmountUnit
+    var date: Date
+}
+
 struct Project: Identifiable, Codable, Equatable {
     var id: UUID = UUID()
     var name: String = ""
@@ -157,6 +168,8 @@ struct Project: Identifiable, Codable, Equatable {
     var needleSize: String?
     var notes: String?
     var patternURL: String?
+    /// Yarn consumed when the project was finished (nil for projects finished before usage history existed).
+    var consumed: [ConsumedYarn]?
 }
 
 // MARK: - Planned items & yardage estimation

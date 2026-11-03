@@ -250,10 +250,12 @@ final class StashStore: ObservableObject {
     }
 
     /// Marks a project finished: the used amount of every reservation is
-    /// subtracted from the stash, and any unused remainder stays as a leftover.
+    /// subtracted from the stash, any unused remainder stays as a leftover,
+    /// and what was used is recorded for the usage history.
     func finishProject(_ project: Project, usedAmounts: [UUID: Double]) {
         var updated = project
         var updatedEntries = entries
+        var consumed: [ConsumedYarn] = []
 
         for reservation in project.reservations {
             let used = min(max(usedAmounts[reservation.id] ?? reservation.amount, 0), reservation.amount)
@@ -264,6 +266,19 @@ final class StashStore: ObservableObject {
                         updatedEntries[index].isLeftover = true
                     }
                     updatedEntries[index].amount = max(0, updatedEntries[index].amount - usedInEntryUnit)
+                    if let source = entries.first(where: { $0.id == reservation.entryID }) {
+                        consumed.append(
+                            ConsumedYarn(
+                                entryID: reservation.entryID,
+                                name: source.name.isEmpty ? "Untitled yarn" : source.name,
+                                weight: source.weight,
+                                colorName: source.colorName,
+                                amount: used,
+                                unit: reservation.unit,
+                                date: Date()
+                            )
+                        )
+                    }
                 }
             }
         }
@@ -271,9 +286,38 @@ final class StashStore: ObservableObject {
         updated.isFinished = true
         updated.finishedDate = Date()
         updated.reservations = []
+        updated.consumed = consumed.isEmpty ? nil : consumed
         entries = updatedEntries
         save()
         updateProject(updated)
+    }
+
+    // MARK: Usage history
+
+    /// Finished projects, newest first.
+    var finishedProjects: [Project] {
+        projects
+            .filter { $0.isFinished }
+            .sorted {
+                ($0.finishedDate ?? $0.dateCreated) > ($1.finishedDate ?? $1.dateCreated)
+            }
+    }
+
+    /// Lifetime yarn used by finished projects, in grams. Amounts recorded in
+    /// length units are converted with the yarn weight's typical meters per 100 g.
+    var lifetimeUsedGrams: Double {
+        finishedProjects
+            .compactMap(\.consumed)
+            .flatMap { $0 }
+            .reduce(0.0) { $0 + Self.grams(of: $1) }
+    }
+
+    static func grams(of consumed: ConsumedYarn) -> Double {
+        if consumed.unit.family == .weight {
+            return consumed.amount * consumed.unit.factorToBase
+        }
+        let meters = consumed.amount * consumed.unit.factorToBase
+        return meters / consumed.weight.metersPer100g * 100
     }
 
     // MARK: Photos

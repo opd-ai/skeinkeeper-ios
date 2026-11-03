@@ -89,6 +89,10 @@ struct InsightsView: View {
             VStack(alignment: .leading, spacing: 16) {
                 header
 
+                if !finishedProjects.isEmpty {
+                    historyCard
+                }
+
                 if entries.isEmpty {
                     emptyState
                 } else {
@@ -96,8 +100,9 @@ struct InsightsView: View {
                     colorCard
                     fiberCard
                     shapeCard
-                    footnote
                 }
+
+                footnote
             }
             .padding(.horizontal, 16)
             .padding(.top, 8)
@@ -214,9 +219,127 @@ struct InsightsView: View {
     }
 
     private var footnote: some View {
-        Label("Based on the data you entered.", systemImage: "info.circle")
+        Label("All figures are user-entered estimates.", systemImage: "info.circle")
             .font(.footnote)
             .foregroundStyle(Theme.muted)
+    }
+
+    // MARK: Usage history
+
+    private var finishedProjects: [Project] { store.finishedProjects }
+
+    private var lifetimeUsedText: String {
+        gramText(store.lifetimeUsedGrams)
+    }
+
+    private var historyCard: some View {
+        card {
+            cardTitle("Usage history", icon: "clock.arrow.circlepath")
+
+            HStack {
+                Label("Yarn used so far", systemImage: "scale.3d")
+                    .font(.subheadline)
+                    .foregroundStyle(Theme.ink)
+                Spacer(minLength: 0)
+                Text(lifetimeUsedText)
+                    .font(.subheadline.weight(.bold))
+                    .foregroundStyle(Theme.teal)
+            }
+
+            Divider()
+
+            ForEach(finishedProjects) { project in
+                historyRow(project)
+                if project.id != finishedProjects.last?.id {
+                    Divider()
+                }
+            }
+        }
+    }
+
+    private func historyRow(_ project: Project) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 8) {
+                Text(project.name.isEmpty ? "Untitled project" : project.name)
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(Theme.ink)
+                    .lineLimit(1)
+                Spacer(minLength: 0)
+                Text(Self.dateText(project.finishedDate))
+                    .font(.caption)
+                    .foregroundStyle(Theme.muted)
+            }
+
+            if let lines = consumedLines(project.consumed ?? []), !lines.isEmpty {
+                ForEach(lines, id: \.name) { line in
+                    HStack(spacing: 6) {
+                        Circle()
+                            .fill(line.color)
+                            .frame(width: 8, height: 8)
+                            .overlay(Circle().strokeBorder(.white, lineWidth: 1))
+                        Text(line.name)
+                            .font(.caption)
+                            .foregroundStyle(Theme.ink)
+                            .lineLimit(1)
+                        Spacer(minLength: 0)
+                        Text(line.quantityText)
+                            .font(.caption.weight(.medium))
+                            .foregroundStyle(Theme.teal)
+                    }
+                }
+            } else {
+                Text("No yarn recorded for this project.")
+                    .font(.caption)
+                    .foregroundStyle(Theme.muted)
+            }
+        }
+    }
+
+    private struct ConsumedLine {
+        let name: String
+        let color: Color
+        let quantityText: String
+    }
+
+    /// Combines the consumed records of one project into one line per yarn,
+    /// with the total amount converted to grams.
+    private func consumedLines(_ consumed: [ConsumedYarn]) -> [ConsumedLine]? {
+        guard !consumed.isEmpty else { return nil }
+        var order: [UUID] = []
+        var names: [UUID: String] = [:]
+        var colors: [UUID: Color] = [:]
+        var grams: [UUID: Double] = [:]
+
+        for item in consumed {
+            if names[item.entryID] == nil {
+                order.append(item.entryID)
+                names[item.entryID] = item.name
+                colors[item.entryID] = YarnColorPreset.preset(named: item.colorName)?.color ?? Theme.muted
+            }
+            grams[item.entryID, default: 0] += StashStore.grams(of: item)
+        }
+
+        return order.map { id in
+            ConsumedLine(
+                name: names[id] ?? "Unknown yarn",
+                color: colors[id] ?? Theme.muted,
+                quantityText: gramText(grams[id] ?? 0)
+            )
+        }
+    }
+
+    private func gramText(_ grams: Double) -> String {
+        grams >= 1000
+            ? String(format: "%.2f kg", grams / 1000)
+            : String(format: "%.0f g", grams)
+    }
+
+    private static func dateText(_ date: Date?) -> String {
+        guard let date else { return "" }
+        let formatter = DateFormatter()
+        formatter.dateStyle = .medium
+        formatter.timeStyle = .none
+        return formatter.string(from: date)
     }
 
     private var emptyState: some View {
