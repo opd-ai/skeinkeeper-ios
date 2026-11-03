@@ -1,0 +1,303 @@
+//
+//  InsightsView.swift
+//  Untitled3
+//
+
+import SwiftUI
+
+// MARK: - Insights dashboard
+
+struct InsightsView: View {
+    @ObservedObject var store: StashStore
+
+    private var entries: [YarnEntry] { store.entries }
+
+    // MARK: Stats
+
+    private var totalGrams: Double {
+        entries
+            .filter { $0.unit.family == .weight }
+            .reduce(0.0) { $0 + $1.amount * $1.unit.factorToBase }
+    }
+
+    private var totalMeters: Double {
+        entries
+            .filter { $0.unit.family == .length }
+            .reduce(0.0) { $0 + $1.amount * $1.unit.factorToBase }
+    }
+
+    private var subtitleText: String {
+        var parts: [String] = []
+        parts.append("\(entries.count) \(entries.count == 1 ? "entry" : "entries")")
+        if totalGrams > 0 { parts.append(String(format: "%.1f kg", totalGrams / 1000)) }
+        if totalMeters > 0 { parts.append(String(format: "≈ %.0f m", totalMeters)) }
+        return parts.joined(separator: " · ")
+    }
+
+    private var weightStats: [(label: String, count: Int)] {
+        Dictionary(grouping: entries) { $0.displayWeight }
+            .map { (label: $0.key, count: $0.value.count) }
+            .sorted { $0.count > $1.count || ($0.count == $1.count && $0.label < $1.label) }
+    }
+
+    private var familyStats: [(family: String, count: Int)] {
+        var seen: Set<String> = []
+        let order = YarnColorPreset.families.enumerated().compactMap { seen.insert($1).inserted ? $1 : nil }
+        return Dictionary(grouping: entries) { $0.colorFamily }
+            .map { (family: $0.key, count: $0.value.count) }
+            .sorted { $0.count > $1.count || ($0.count == $1.count && order.firstIndex(of: $0.family) ?? 99 < order.firstIndex(of: $1.family) ?? 99) }
+    }
+
+    private func familyColor(_ family: String) -> Color {
+        YarnColorPreset.all.first { $0.family == family }?.color ?? Theme.muted
+    }
+
+    private var topFibers: [(fiber: String, count: Int)] {
+        var counts: [String: Int] = [:]
+        var display: [String: String] = [:]
+        for entry in entries where !entry.fiber.isEmpty {
+            let key = entry.fiber.lowercased()
+            counts[key, default: 0] += 1
+            if display[key] == nil { display[key] = entry.fiber }
+        }
+
+        var rows: [(fiber: String, count: Int)] = []
+        for (key, count) in counts {
+            let name = display[key] ?? key
+            rows.append((fiber: name, count: count))
+        }
+
+        let sorted = rows.sorted { left, right in
+            if left.count != right.count { return left.count > right.count }
+            return left.fiber < right.fiber
+        }
+        return Array(sorted.prefix(5))
+    }
+
+    private var leftoverCount: Int {
+        entries.filter(\.isLeftover).count
+    }
+
+    private var skeinCount: Int {
+        entries.count - leftoverCount
+    }
+
+    // MARK: Body
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
+                header
+
+                if entries.isEmpty {
+                    emptyState
+                } else {
+                    weightCard
+                    colorCard
+                    fiberCard
+                    shapeCard
+                    footnote
+                }
+            }
+            .padding(.horizontal, 16)
+            .padding(.top, 8)
+            .padding(.bottom, 32)
+        }
+        .background(Theme.cream.ignoresSafeArea())
+        .scrollContentBackground(.hidden)
+        .navigationBarBackButtonHidden(false)
+    }
+
+    // MARK: Sections
+
+    private var header: some View {
+        VStack(alignment: .leading, spacing: 3) {
+            Text("Insights")
+                .font(.system(.largeTitle, design: .serif).weight(.bold))
+                .foregroundStyle(Theme.ink)
+            Text(subtitleText)
+                .font(.subheadline)
+                .foregroundStyle(Theme.muted)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func card<Content: View>(@ViewBuilder content: () -> Content) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            content()
+        }
+        .padding(16)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(RoundedRectangle(cornerRadius: 18).fill(Theme.card))
+        .shadow(color: .black.opacity(0.06), radius: 6, y: 3)
+    }
+
+    private func cardTitle(_ text: String, icon: String) -> some View {
+        Label(text, systemImage: icon)
+            .font(.headline)
+            .foregroundStyle(Theme.ink)
+    }
+
+    private var weightCard: some View {
+        card {
+            cardTitle("By yarn weight", icon: "scale.3d")
+            ForEach(weightStats, id: \.label) { stat in
+                barRow(
+                    label: stat.label,
+                    value: stat.count,
+                    fraction: maxFraction(count: stat.count, max: weightStats.map(\.count).max() ?? 1),
+                    color: Theme.teal
+                )
+            }
+        }
+    }
+
+    private var colorCard: some View {
+        card {
+            cardTitle("By color family", icon: "paintpalette")
+            ForEach(familyStats, id: \.family) { stat in
+                familyRow(family: stat.family, count: stat.count)
+            }
+        }
+    }
+
+    private var fiberCard: some View {
+        card {
+            cardTitle("Top fibers", icon: "leaf")
+            ForEach(topFibers, id: \.fiber) { stat in
+                HStack {
+                    Text(stat.fiber)
+                        .font(.subheadline)
+                        .foregroundStyle(Theme.ink)
+                        .lineLimit(1)
+                    Spacer(minLength: 0)
+                    Text("\(stat.count)")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(Theme.teal)
+                }
+                if stat.fiber != topFibers.last?.fiber {
+                    Divider()
+                }
+            }
+        }
+    }
+
+    private var shapeCard: some View {
+        card {
+            cardTitle("Stash shape", icon: "scissors")
+            GeometryReader { geo in
+                let fraction = entries.isEmpty ? 0 : Double(leftoverCount) / Double(entries.count)
+                ZStack(alignment: .leading) {
+                    Capsule().fill(Theme.tealSoft)
+                    HStack(spacing: 2) {
+                        if skeinCount > 0 {
+                            Capsule()
+                                .fill(Theme.teal)
+                                .frame(width: max(10, geo.size.width * (1 - fraction) - (leftoverCount > 0 ? 1 : 0)))
+                        }
+                        if leftoverCount > 0 {
+                            Capsule()
+                                .fill(Theme.terracotta)
+                                .frame(width: max(10, geo.size.width * fraction - (skeinCount > 0 ? 1 : 0)))
+                        }
+                    }
+                }
+            }
+            .frame(height: 14)
+
+            HStack {
+                legendDot(color: Theme.teal, text: "\(skeinCount) \(skeinCount == 1 ? "skein" : "skeins")")
+                Spacer()
+                legendDot(color: Theme.terracotta, text: "\(leftoverCount) \(leftoverCount == 1 ? "leftover" : "leftovers")")
+            }
+        }
+    }
+
+    private var footnote: some View {
+        Label("Based on the data you entered.", systemImage: "info.circle")
+            .font(.footnote)
+            .foregroundStyle(Theme.muted)
+    }
+
+    private var emptyState: some View {
+        VStack(spacing: 12) {
+            Image(systemName: "chart.pie")
+                .font(.system(size: 40))
+                .foregroundStyle(Theme.terracotta)
+            Text("Nothing to analyze yet")
+                .font(.title3.weight(.semibold))
+                .foregroundStyle(Theme.ink)
+            Text("Add yarn to your stash and insights will appear here.")
+                .font(.subheadline)
+                .foregroundStyle(Theme.muted)
+                .multilineTextAlignment(.center)
+        }
+        .padding(.vertical, 48)
+        .frame(maxWidth: .infinity)
+        .background(RoundedRectangle(cornerRadius: 22).fill(Theme.card))
+        .padding(.top, 16)
+    }
+
+    // MARK: Pieces
+
+    private func maxFraction(count: Int, max: Int) -> Double {
+        guard max > 0 else { return 0 }
+        return Double(count) / Double(max)
+    }
+
+    private func barRow(label: String, value: Int, fraction: Double, color: Color) -> some View {
+        HStack(spacing: 10) {
+            Text(label)
+                .font(.subheadline)
+                .foregroundStyle(Theme.ink)
+                .lineLimit(1)
+                .frame(width: 92, alignment: .leading)
+
+            GeometryReader { geo in
+                ZStack(alignment: .leading) {
+                    Capsule().fill(Theme.tealSoft)
+                    Capsule()
+                        .fill(color)
+                        .frame(width: max(6, geo.size.width * fraction))
+                }
+            }
+            .frame(height: 10)
+
+            Text("\(value)")
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(Theme.teal)
+                .frame(width: 26, alignment: .trailing)
+        }
+    }
+
+    private func familyRow(family: String, count: Int) -> some View {
+        HStack(spacing: 10) {
+            Circle()
+                .fill(familyColor(family))
+                .frame(width: 12, height: 12)
+                .overlay(Circle().strokeBorder(.white, lineWidth: 1.5))
+            Text(family)
+                .font(.subheadline)
+                .foregroundStyle(Theme.ink)
+            Spacer(minLength: 0)
+            Text("\(count)")
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(Theme.teal)
+        }
+    }
+
+    private func legendDot(color: Color, text: String) -> some View {
+        HStack(spacing: 6) {
+            Circle().fill(color).frame(width: 9, height: 9)
+            Text(text)
+                .font(.caption.weight(.medium))
+                .foregroundStyle(Theme.muted)
+        }
+    }
+}
+
+#Preview {
+    NavigationStack {
+        InsightsView(store: StashStore())
+    }
+}

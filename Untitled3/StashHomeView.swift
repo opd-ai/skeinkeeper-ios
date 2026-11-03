@@ -102,7 +102,14 @@ struct StashHomeView: View {
             .background(Theme.cream.ignoresSafeArea())
             .scrollContentBackground(.hidden)
             .toolbar {
-                ToolbarItem(placement: .topBarLeading) {
+                ToolbarItemGroup(placement: .topBarLeading) {
+                    NavigationLink {
+                        InsightsView(store: store)
+                    } label: {
+                        Image(systemName: "chart.pie")
+                            .foregroundStyle(Theme.teal)
+                    }
+                    .accessibilityLabel("Insights")
                     NavigationLink {
                         RemnantShelfView(store: store)
                     } label: {
