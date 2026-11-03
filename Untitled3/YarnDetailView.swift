@@ -68,6 +68,11 @@ struct YarnDetailView: View {
             ToolbarItem(placement: .topBarTrailing) {
                 Menu {
                     Button {
+                        store.duplicateEntry(entry)
+                    } label: {
+                        Label("Add another skein", systemImage: "plus.square.on.square")
+                    }
+                    Button {
                         showEdit = true
                     } label: {
                         Label("Edit", systemImage: "pencil")

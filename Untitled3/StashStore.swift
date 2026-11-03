@@ -98,6 +98,35 @@ final class StashStore: ObservableObject {
         }
     }
 
+    /// Quick-add: duplicates an entry as a fresh skein. Weight, custom weight,
+    /// fiber, color, unit, name and notes are carried over; the amount resets
+    /// to a fresh full-skein quantity, the leftover flag clears, and photos are
+    /// duplicated on disk so each entry owns its own copies.
+    func duplicateEntry(_ entry: YarnEntry) {
+        var copy = entry
+        copy.id = UUID()
+        copy.dateAdded = Date()
+        copy.amount = entry.freshSkeinAmount
+        copy.isLeftover = false
+        copy.photoFiles = entry.photoFiles.compactMap { duplicatePhotoFile($0) }
+        entries.insert(copy, at: 0)
+        save()
+    }
+
+    private func duplicatePhotoFile(_ name: String) -> String? {
+        let ext = (name as NSString).pathExtension
+        let newName = UUID().uuidString + (ext.isEmpty ? "" : "." + ext)
+        do {
+            try FileManager.default.copyItem(
+                at: photoDirectory.appendingPathComponent(name),
+                to: photoDirectory.appendingPathComponent(newName)
+            )
+            return newName
+        } catch {
+            return nil
+        }
+    }
+
     // MARK: Projects & reservations
 
     func entry(id: UUID) -> YarnEntry? {

@@ -345,6 +345,13 @@ struct StashHomeView: View {
                     YarnCardView(entry: entry, store: store)
                 }
                 .buttonStyle(.plain)
+                .contextMenu {
+                    Button {
+                        store.duplicateEntry(entry)
+                    } label: {
+                        Label("Add another skein", systemImage: "plus.square.on.square")
+                    }
+                }
             }
         }
     }

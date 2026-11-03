@@ -276,4 +276,13 @@ struct YarnEntry: Identifiable, Codable, Equatable {
         }
         return String(format: "%.1f", value)
     }
+
+    /// A fresh full-skein amount for this yarn's weight, expressed in the
+    /// entry's own unit: a standard 100 g skein for weight units, or the
+    /// typical meters for the weight class for length units.
+    var freshSkeinAmount: Double {
+        unit.family == .weight
+            ? unit.convert(100, to: unit)
+            : unit.convert(weight.metersPer100g, to: unit)
+    }
 }
