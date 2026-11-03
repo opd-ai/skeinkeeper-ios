@@ -10,6 +10,8 @@ struct RemnantShelfView: View {
 
     @AppStorage("remnantThresholdGrams") private var thresholdGrams: Double = 50.0
 
+    @State private var filterLot: String?
+
     static let thresholdOptions: [Double] = [25, 50, 100, 150, 200]
 
     // MARK: Grouping
@@ -27,8 +29,21 @@ struct RemnantShelfView: View {
     private var remnants: [YarnEntry] {
         store.entries.filter { entry in
             guard entry.isLeftover, entry.unit.family == .weight else { return false }
-            return entry.amount < thresholdGrams
+            if entry.amount >= thresholdGrams { return false }
+            if let lot = filterLot, entry.dyeLot?.lowercased() != lot.lowercased() { return false }
+            return true
         }
+    }
+
+    private var dyeLotOptions: [String] {
+        var seen: Set<String> = []
+        return store.entries
+            .compactMap { entry in
+                guard entry.isLeftover, let lot = entry.dyeLot, !lot.isEmpty else { return nil }
+                return lot
+            }
+            .sorted()
+            .compactMap { seen.insert($0.lowercased()).inserted ? $0 : nil }
     }
 
     private var groups: [RemnantGroup] {
@@ -127,7 +142,8 @@ struct RemnantShelfView: View {
         .navigationTitle("Remnant Shelf")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            ToolbarItem(placement: .topBarTrailing) {
+            ToolbarItemGroup(placement: .topBarTrailing) {
+                dyeLotMenu
                 thresholdMenu
             }
         }
@@ -160,6 +176,29 @@ struct RemnantShelfView: View {
             return "Leftovers under \(Int(thresholdGrams)) g land here"
         }
         return "\(count) \(count == 1 ? "remnant" : "remnants") under \(Int(thresholdGrams)) g, grouped by color and weight"
+    }
+
+    private var dyeLotMenu: some View {
+        Menu {
+            Picker("Dye lot", selection: $filterLot) {
+                Text("Any dye lot").tag(String?.none)
+                ForEach(dyeLotOptions, id: \.self) { lot in
+                    Text("Lot \(lot)").tag(String?.some(lot))
+                }
+            }
+        } label: {
+            HStack(spacing: 5) {
+                Image(systemName: "tag")
+                Text(filterLot == nil ? "Dye lot" : "Lot \(filterLot!)")
+                Image(systemName: "chevron.down")
+                    .font(.caption2)
+            }
+            .font(.footnote.weight(.medium))
+            .padding(.horizontal, 10)
+            .padding(.vertical, 6)
+            .background(Capsule().fill(filterLot == nil ? Theme.card : Theme.tealSoft))
+            .foregroundStyle(filterLot == nil ? Theme.ink : Theme.teal)
+        }
     }
 
     private var thresholdMenu: some View {
@@ -256,6 +295,13 @@ struct RemnantShelfView: View {
                 .font(.caption2.weight(.semibold))
                 .foregroundStyle(Theme.ink)
                 .lineLimit(1)
+
+            if let lot = entry.dyeLot, !lot.isEmpty {
+                Text("Lot \(lot)")
+                    .font(.caption2)
+                    .foregroundStyle(Theme.terracotta)
+                    .lineLimit(1)
+            }
 
             Text("≈ \(entry.formattedAmount) \(entry.unit.rawValue)")
                 .font(.caption2.weight(.medium))

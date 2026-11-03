@@ -15,6 +15,7 @@ struct YarnEditView: View {
     @State private var weight: YarnWeight = .worsted
     @State private var customWeight = ""
     @State private var fiber = ""
+    @State private var dyeLot = ""
     @State private var colorPresetName = YarnColorPreset.all[0].name
     @State private var amountText = ""
     @State private var unit: AmountUnit = .grams
@@ -110,6 +111,9 @@ struct YarnEditView: View {
             }
 
             TextField("Fiber (e.g. 100% Merino)", text: $fiber)
+
+            TextField("Dye lot (optional, e.g. 2019-07)", text: $dyeLot)
+                .autocorrectionDisabled()
 
             Toggle(isOn: $isLeftover) {
                 Text("This is a leftover or partial skein")
@@ -253,6 +257,7 @@ struct YarnEditView: View {
         weight = entry.weight
         customWeight = entry.customWeight
         fiber = entry.fiber
+        dyeLot = entry.dyeLot ?? ""
         colorPresetName = entry.colorName
         amountText = YarnEntry.formatAmount(entry.amount)
         unit = entry.unit
@@ -303,6 +308,8 @@ struct YarnEditView: View {
         entry.weight = weight
         entry.customWeight = customWeight
         entry.fiber = fiber.trimmingCharacters(in: .whitespaces)
+        let trimmedLot = dyeLot.trimmingCharacters(in: .whitespaces)
+        entry.dyeLot = trimmedLot.isEmpty ? nil : trimmedLot
         entry.colorName = colorPresetName
         entry.amount = amount
         entry.unit = unit

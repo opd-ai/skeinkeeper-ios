@@ -96,6 +96,30 @@ enum YardagePlanner {
             ? String(format: "%.1f", meters / 1000) + " km"
             : String(format: "%.0f", meters) + " m"
     }
+
+    /// Warns when reservations for a project mix different dye lots of the
+    /// same yarn name — results (color, gauge, yardage) may differ between lots.
+    static func mixedLotWarning(for project: Project, entries: [YarnEntry]) -> String? {
+        var lotsByName: [String: Set<String>] = [:]
+
+        for reservation in project.reservations {
+            guard let entry = entries.first(where: { $0.id == reservation.entryID }),
+                  let lot = entry.dyeLot?.trimmingCharacters(in: .whitespaces), !lot.isEmpty else { continue }
+            let name = entry.name.trimmingCharacters(in: .whitespaces)
+            guard !name.isEmpty else { continue }
+            lotsByName[name, default: []].insert(lot)
+        }
+
+        let mixed = lotsByName
+            .filter { $0.value.count > 1 }
+            .keys.sorted()
+        guard !mixed.isEmpty else { return nil }
+
+        let details = mixed
+            .map { name in "\(name) (lots \(lotsByName[name]!.sorted().joined(separator: ", ")))" }
+            .joined(separator: ", ")
+        return "You've reserved mixed dye lots of \(details). Results may differ between lots — check gauge and color before casting on."
+    }
 }
 
 // MARK: - Planner section
@@ -179,6 +203,16 @@ struct YardagePlannerSection: View {
             }
 
             VStack(alignment: .leading, spacing: 4) {
+                if let warning = YardagePlanner.mixedLotWarning(for: project, entries: store.entries) {
+                    Label {
+                        Text(warning)
+                    } icon: {
+                        Image(systemName: "exclamationmark.triangle")
+                    }
+                    .font(.caption2.weight(.medium))
+                    .foregroundStyle(Theme.terracotta)
+                }
+
                 Label {
                     Text("A rough estimate only — it depends entirely on the data you enter, your gauge and standard yarn averages. Not a guarantee.")
                 } icon: {

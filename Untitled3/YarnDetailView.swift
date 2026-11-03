@@ -128,6 +128,14 @@ struct YarnDetailView: View {
                     .padding(.vertical, 3)
                     .background(Capsule().fill(Theme.tealSoft))
                     .foregroundStyle(Theme.teal)
+                if let lot = entry.dyeLot, !lot.isEmpty {
+                    Text("Lot \(lot)")
+                        .font(.caption.weight(.bold))
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 3)
+                        .background(Capsule().fill(Theme.terracottaSoft))
+                        .foregroundStyle(Theme.terracotta)
+                }
             }
             if !entry.fiber.isEmpty {
                 Text(entry.fiber)
@@ -202,6 +210,10 @@ struct YarnDetailView: View {
             factRow("Weight", value: entry.displayWeight)
             Divider()
             factRow("Fiber", value: entry.fiber.isEmpty ? "Not set" : entry.fiber)
+            if let lot = entry.dyeLot, !lot.isEmpty {
+                Divider()
+                factRow("Dye lot", value: lot)
+            }
             Divider()
             colorRow(for: entry)
             if !entry.photoFiles.isEmpty && entry.photoFiles.count > 1 {

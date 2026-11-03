@@ -244,6 +244,7 @@ struct YarnEntry: Identifiable, Codable, Equatable {
     var weight: YarnWeight = .worsted
     var customWeight: String = ""
     var fiber: String = ""
+    var dyeLot: String?
     var colorName: String = YarnColorPreset.all[0].name
     var amount: Double = 0
     var unit: AmountUnit = .grams

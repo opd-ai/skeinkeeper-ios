@@ -12,6 +12,7 @@ struct StashHomeView: View {
     @State private var filterWeight: YarnWeight?
     @State private var filterFiber: String?
     @State private var filterFamily: String?
+    @State private var filterLot: String?
     @State private var showAmountFilter = false
     @State private var minAmountText = ""
     @State private var minUnit: AmountUnit = .grams
@@ -29,8 +30,19 @@ struct StashHomeView: View {
             .compactMap { seen.insert($0.lowercased()).inserted ? $0 : nil }
     }
 
+    private var dyeLotOptions: [String] {
+        var seen: Set<String> = []
+        return store.entries
+            .compactMap { entry in
+                guard let lot = entry.dyeLot, !lot.isEmpty else { return nil }
+                return lot
+            }
+            .sorted()
+            .compactMap { seen.insert($0.lowercased()).inserted ? $0 : nil }
+    }
+
     private var hasActiveFilters: Bool {
-        filterWeight != nil || filterFiber != nil || filterFamily != nil
+        filterWeight != nil || filterFiber != nil || filterFamily != nil || filterLot != nil
             || (showAmountFilter && !(minAmountText.isEmpty || Double(minAmountText) == 0))
     }
 
@@ -49,6 +61,7 @@ struct StashHomeView: View {
                 if let weight = filterWeight, entry.weight != weight { return false }
                 if let fiber = filterFiber, entry.fiber.lowercased() != fiber.lowercased() { return false }
                 if let family = filterFamily, entry.colorFamily != family { return false }
+                if let lot = filterLot, entry.dyeLot?.lowercased() != lot.lowercased() { return false }
                 if showAmountFilter, let minVal = Double(minAmountText), minVal > 0 {
                     // Compare within the same unit family; entries in the other
                     // family keep their place in the list.
@@ -248,6 +261,20 @@ struct StashHomeView: View {
                         .pickerStyle(.inline)
                     }
 
+                    filterMenu(
+                        title: filterLot ?? "Dye lot",
+                        icon: "tag",
+                        isActive: filterLot != nil
+                    ) {
+                        Picker("Dye lot", selection: $filterLot) {
+                            Text("Any dye lot").tag(String?.none)
+                            ForEach(dyeLotOptions, id: \.self) { lot in
+                                Text("Lot \(lot)").tag(String?.some(lot))
+                            }
+                        }
+                        .pickerStyle(.inline)
+                    }
+
                     Button {
                         withAnimation(.snappy) { showAmountFilter.toggle() }
                     } label: {
@@ -270,6 +297,7 @@ struct StashHomeView: View {
                                 filterWeight = nil
                                 filterFiber = nil
                                 filterFamily = nil
+                                filterLot = nil
                                 showAmountFilter = false
                                 minAmountText = ""
                             }
@@ -443,6 +471,9 @@ struct YarnCardView: View {
                     }
                     if isReserved {
                         badge("Reserved", fill: .white.opacity(0.92), text: Theme.terracotta)
+                    }
+                    if let lot = entry.dyeLot, !lot.isEmpty {
+                        badge("Lot \(lot)", fill: .white.opacity(0.92), text: Theme.teal)
                     }
                 }
                 .padding(6)
