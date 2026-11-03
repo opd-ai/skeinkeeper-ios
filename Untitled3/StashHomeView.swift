@@ -118,6 +118,13 @@ struct StashHomeView: View {
             .toolbar {
                 ToolbarItemGroup(placement: .topBarLeading) {
                     NavigationLink {
+                        StashDivingView(store: store)
+                    } label: {
+                        Image(systemName: "sparkle.magnifyingglass")
+                            .foregroundStyle(Theme.teal)
+                    }
+                    .accessibilityLabel("Stash diving")
+                    NavigationLink {
                         InsightsView(store: store)
                     } label: {
                         Image(systemName: "chart.pie")
