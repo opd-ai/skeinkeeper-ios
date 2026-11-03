@@ -150,6 +150,86 @@ struct Project: Identifiable, Codable, Equatable {
     var finishedDate: Date?
     var reservations: [Reservation] = []
     var dateCreated: Date = Date()
+    /// Planner inputs (user-entered): own gauge in stitches per 10 cm and planned item.
+    var gaugeStitches: Double?
+    var plannedItem: PlannedItem?
+}
+
+// MARK: - Planned items & yardage estimation
+
+enum PlannedItem: String, Codable, CaseIterable, Identifiable {
+    case socks = "Socks"
+    case hat = "Hat"
+    case mittens = "Mittens"
+    case scarf = "Scarf"
+    case shawl = "Shawl"
+    case sweater = "Sweater"
+    case blanket = "Blanket"
+
+    var id: String { rawValue }
+
+    /// Typical yarn requirement for an average-sized piece, in meters (DK as baseline).
+    var baseMeters: Double {
+        switch self {
+        case .socks: return 350
+        case .hat: return 180
+        case .mittens: return 200
+        case .scarf: return 450
+        case .shawl: return 800
+        case .sweater: return 1200
+        case .blanket: return 2000
+        }
+    }
+}
+
+extension YarnWeight {
+    /// Typical meters per 100 g for this weight class (standard yarn averages).
+    var metersPer100g: Double {
+        switch self {
+        case .lace: return 800
+        case .fingering: return 400
+        case .sport: return 330
+        case .dk: return 250
+        case .worsted: return 180
+        case .aran: return 150
+        case .bulky: return 110
+        case .superBulky: return 70
+        case .jumbo: return 40
+        case .custom: return 250
+        }
+    }
+
+    /// Typical stitch gauge (stitches per 10 cm) for this weight class.
+    var typicalGauge: Double {
+        switch self {
+        case .lace: return 36
+        case .fingering: return 30
+        case .sport: return 26
+        case .dk: return 22
+        case .worsted: return 20
+        case .aran: return 18
+        case .bulky: return 14
+        case .superBulky: return 11
+        case .jumbo: return 8
+        case .custom: return 20
+        }
+    }
+
+    /// Relative yarn-consumption factor for this weight class (DK ≈ 1).
+    var sizeFactor: Double {
+        switch self {
+        case .lace: return 0.6
+        case .fingering: return 0.7
+        case .sport: return 0.85
+        case .dk: return 1.0
+        case .worsted: return 1.2
+        case .aran: return 1.4
+        case .bulky: return 1.8
+        case .superBulky: return 2.4
+        case .jumbo: return 3.2
+        case .custom: return 1.0
+        }
+    }
 }
 
 // MARK: - Yarn entry

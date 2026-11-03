@@ -64,6 +64,7 @@ struct ProjectDetailView: View {
                 headerCard(for: project)
                 reservedSection(for: project)
                 if !project.isFinished {
+                    YardagePlannerSection(store: store, project: project)
                     actionButtons(for: project)
                 }
             }
