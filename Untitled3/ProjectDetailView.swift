@@ -62,6 +62,7 @@ struct ProjectDetailView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 headerCard(for: project)
+                planningSection(for: project)
                 reservedSection(for: project)
                 if !project.isFinished {
                     YardagePlannerSection(store: store, project: project)
@@ -138,6 +139,111 @@ struct ProjectDetailView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(RoundedRectangle(cornerRadius: 18).fill(Theme.card))
         .shadow(color: .black.opacity(0.05), radius: 6, y: 3)
+    }
+
+    private func planningSection(for project: Project) -> some View {
+        let needle = project.needleSize?.trimmingCharacters(in: .whitespaces) ?? ""
+        let notes = project.notes?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        let link = project.patternURL?.trimmingCharacters(in: .whitespaces) ?? ""
+        return Group {
+            if !needle.isEmpty || !notes.isEmpty || !link.isEmpty {
+                VStack(alignment: .leading, spacing: 10) {
+                    Text("Planning")
+                        .font(.headline)
+                        .foregroundStyle(Theme.ink)
+
+                    VStack(spacing: 0) {
+                        if !needle.isEmpty {
+                            HStack(spacing: 10) {
+                                Image(systemName: "ruler")
+                                    .font(.subheadline)
+                                    .foregroundStyle(Theme.teal)
+                                Text("\(project.craft == .crochet ? "Hook" : "Needles"): \(needle)")
+                                    .font(.subheadline)
+                                    .foregroundStyle(Theme.ink)
+                                Spacer()
+                            }
+                            .padding(.horizontal, 14)
+                            .padding(.vertical, 11)
+                        }
+
+                        if !link.isEmpty {
+                            if !needle.isEmpty { Divider().padding(.leading, 14) }
+                            patternLinkRow(link)
+                        }
+
+                        if !notes.isEmpty {
+                            if !needle.isEmpty || !link.isEmpty { Divider().padding(.leading, 14) }
+                            VStack(alignment: .leading, spacing: 5) {
+                                Label("Notes", systemImage: "text.justify.left")
+                                    .font(.caption.weight(.semibold))
+                                    .foregroundStyle(Theme.muted)
+                                Text(notes)
+                                    .font(.subheadline)
+                                    .foregroundStyle(Theme.ink)
+                            }
+                            .padding(.horizontal, 14)
+                            .padding(.vertical, 11)
+                        }
+                    }
+                    .background(RoundedRectangle(cornerRadius: 16).fill(Theme.card))
+                    .clipShape(RoundedRectangle(cornerRadius: 16))
+                    .shadow(color: .black.opacity(0.05), radius: 5, y: 2)
+                }
+            }
+        }
+    }
+
+    private func patternLinkRow(_ link: String) -> some View {
+        Group {
+            if let url = Self.patternDestination(for: link) {
+                Link(destination: url) {
+                    HStack(spacing: 10) {
+                        Image(systemName: "safari")
+                            .font(.subheadline)
+                            .foregroundStyle(Theme.teal)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Pattern link")
+                                .font(.subheadline.weight(.medium))
+                                .foregroundStyle(Theme.ink)
+                            Text(link)
+                                .font(.caption2)
+                                .foregroundStyle(Theme.muted)
+                                .lineLimit(1)
+                        }
+                        Spacer()
+                        Image(systemName: "chevron.right")
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(Theme.muted)
+                    }
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 11)
+                }
+            } else {
+                HStack(spacing: 10) {
+                    Image(systemName: "link")
+                        .font(.subheadline)
+                        .foregroundStyle(Theme.muted)
+                    Text(link)
+                        .font(.subheadline)
+                        .foregroundStyle(Theme.ink)
+                        .lineLimit(1)
+                    Spacer()
+                }
+                .padding(.horizontal, 14)
+                .padding(.vertical, 11)
+            }
+        }
+    }
+
+    private static func patternDestination(for link: String) -> URL? {
+        var trimmed = link
+        let lower = trimmed.lowercased()
+        if !lower.hasPrefix("http://") && !lower.hasPrefix("https://") {
+            trimmed = "https://" + trimmed
+        }
+        guard let url = URL(string: trimmed), url.host() != nil else { return nil }
+        return url
     }
 
     private func progress(for project: Project, target: Double, unit: AmountUnit) -> some View {

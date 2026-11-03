@@ -174,6 +174,9 @@ struct ProjectEditView: View {
     @State private var craft: Craft = .knit
     @State private var targetText = ""
     @State private var targetUnit: AmountUnit = .meters
+    @State private var needleSize = ""
+    @State private var patternLink = ""
+    @State private var notes = ""
     @State private var loadedExisting = false
 
     private var targetValue: Double? {
@@ -218,6 +221,19 @@ struct ProjectEditView: View {
                 } footer: {
                     Text("Estimates depend on the data you enter and your gauge — a target is a guide, not a guarantee.")
                 }
+                Section {
+                    TextField("Needle or hook size (e.g. 3.5 mm)", text: $needleSize)
+                    TextField("Pattern link (URL)", text: $patternLink)
+                        .keyboardType(.URL)
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+                    TextField("Notes — swatch results, pattern tweaks, where you left off...", text: $notes, axis: .vertical)
+                        .lineLimit(3...6)
+                } header: {
+                    Text("Planning details")
+                } footer: {
+                    Text("Optional — keep needle or hook size, notes and the pattern link with the project.")
+                }
             }
             .scrollContentBackground(.hidden)
             .background(Theme.cream)
@@ -250,6 +266,9 @@ struct ProjectEditView: View {
             targetText = YarnEntry.formatAmount(amount)
             targetUnit = project.targetUnit
         }
+        needleSize = project.needleSize ?? ""
+        patternLink = project.patternURL ?? ""
+        notes = project.notes ?? ""
         loadedExisting = true
     }
 
@@ -259,6 +278,9 @@ struct ProjectEditView: View {
         project.craft = craft
         project.targetAmount = targetValue
         project.targetUnit = targetUnit
+        project.needleSize = needleSize.trimmingCharacters(in: .whitespaces)
+        project.patternURL = patternLink.trimmingCharacters(in: .whitespaces)
+        project.notes = notes
 
         if existing == nil {
             store.addProject(project)

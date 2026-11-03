@@ -153,6 +153,10 @@ struct Project: Identifiable, Codable, Equatable {
     /// Planner inputs (user-entered): own gauge in stitches per 10 cm and planned item.
     var gaugeStitches: Double?
     var plannedItem: PlannedItem?
+    /// Planning details: needle or hook size, free-form notes and a pattern link.
+    var needleSize: String?
+    var notes: String?
+    var patternURL: String?
 }
 
 // MARK: - Planned items & yardage estimation
