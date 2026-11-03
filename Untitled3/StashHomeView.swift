@@ -16,6 +16,7 @@ struct StashHomeView: View {
     @State private var minAmountText = ""
     @State private var minUnit: AmountUnit = .grams
     @State private var showAdd = false
+    @State private var showBackup = false
 
     @AppStorage("hasSeenEstimateHint") private var hasSeenEstimateHint = false
 
@@ -110,7 +111,14 @@ struct StashHomeView: View {
                     }
                     .accessibilityLabel("Remnant shelf")
                 }
-                ToolbarItem(placement: .topBarTrailing) {
+                ToolbarItemGroup(placement: .topBarTrailing) {
+                    Button {
+                        showBackup = true
+                    } label: {
+                        Image(systemName: "externaldrive")
+                            .foregroundStyle(Theme.teal)
+                    }
+                    .accessibilityLabel("Export and backup")
                     Button {
                         showAdd = true
                     } label: {
@@ -123,6 +131,9 @@ struct StashHomeView: View {
             }
             .sheet(isPresented: $showAdd) {
                 YarnEditView(store: store, existing: nil)
+            }
+            .sheet(isPresented: $showBackup) {
+                BackupView(store: store)
             }
         }
         .preferredColorScheme(.light)

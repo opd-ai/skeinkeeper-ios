@@ -214,6 +214,173 @@ final class StashStore: ObservableObject {
         UIImage(contentsOfFile: photoDirectory.appendingPathComponent(name).path)
     }
 
+    // MARK: Export & import
+
+    struct BackupPhoto: Codable {
+        var name: String
+        var data: String
+    }
+
+    /// The single-file archive format: stash, projects and photos in one JSON.
+    struct BackupFile: Codable {
+        var format = "skeinkeeper-backup"
+        var version = 1
+        var exportedAt = Date()
+        var entries: [YarnEntry] = []
+        var projects: [Project] = []
+        var photos: [BackupPhoto] = []
+    }
+
+    enum RestoreMode {
+        case merge
+        case replace
+    }
+
+    struct RestoreResult {
+        let entries: Int
+        let projects: Int
+        let photos: Int
+    }
+
+    private static var exportStampFormatter: DateFormatter {
+        let formatter = DateFormatter()
+        formatter.dateFormat = "yyyy-MM-dd"
+        return formatter
+    }
+
+    /// Builds the backup document from the current stash, projects and photo files.
+    func makeBackup() -> BackupFile {
+        var photos: [BackupPhoto] = []
+        var seen = Set<String>()
+        for entry in entries {
+            for name in entry.photoFiles where !seen.contains(name) {
+                seen.insert(name)
+                if let data = FileManager.default.contents(atPath: photoDirectory.appendingPathComponent(name).path) {
+                    photos.append(BackupPhoto(name: name, data: data.base64EncodedString()))
+                }
+            }
+        }
+        return BackupFile(entries: entries, projects: projects, photos: photos)
+    }
+
+    /// Writes the complete backup (stash + projects + photos) as one JSON file.
+    func exportBackupURL() -> URL? {
+        let encoder = JSONEncoder()
+        encoder.dateEncodingStrategy = .iso8601
+        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+        guard let data = try? encoder.encode(makeBackup()) else { return nil }
+        let stamp = Self.exportStampFormatter.string(from: Date())
+        let url = documents.appendingPathComponent("Skeinkeeper-Backup-\(stamp).json")
+        do {
+            try data.write(to: url, options: .atomic)
+            return url
+        } catch {
+            return nil
+        }
+    }
+
+    /// Writes the stash as a plain CSV file (no photos).
+    func exportCSVURL() -> URL? {
+        func escape(_ field: String) -> String {
+            if field.contains(where: { ",\n\r\"".contains($0) }) {
+                return "\"" + field.replacingOccurrences(of: "\"", with: "\"\"") + "\""
+            }
+            return field
+        }
+
+        let addedFormatter = DateFormatter()
+        addedFormatter.dateFormat = "yyyy-MM-dd"
+
+        var rows: [String] = ["Name,Weight,Custom weight,Fiber,Color,Amount,Unit,Leftover,Notes,Added"]
+        for entry in entries {
+            let fields = [
+                entry.name,
+                entry.weight.rawValue,
+                entry.customWeight,
+                entry.fiber,
+                entry.colorName,
+                YarnEntry.formatAmount(entry.amount),
+                entry.unit.rawValue,
+                entry.isLeftover ? "yes" : "no",
+                entry.notes,
+                addedFormatter.string(from: entry.dateAdded)
+            ]
+            rows.append(fields.map(escape).joined(separator: ","))
+        }
+
+        guard let csvData = rows.joined(separator: "\n").data(using: .utf8) else { return nil }
+        let stamp = Self.exportStampFormatter.string(from: Date())
+        let url = documents.appendingPathComponent("Skeinkeeper-Stash-\(stamp).csv")
+        do {
+            try csvData.write(to: url, options: .atomic)
+            return url
+        } catch {
+            return nil
+        }
+    }
+
+    /// Decodes a backup file without touching current data.
+    func decodeBackup(_ data: Data) -> BackupFile? {
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        guard let backup = try? decoder.decode(BackupFile.self, from: data),
+              backup.format == "skeinkeeper-backup" else { return nil }
+        return backup
+    }
+
+    /// Restores a backup: writes its photos into the photo folder and applies
+    /// the entries and projects either merged into, or replacing, current data.
+    func restore(_ backup: BackupFile, mode: RestoreMode) -> RestoreResult {
+        do {
+            try FileManager.default.createDirectory(at: photoDirectory, withIntermediateDirectories: true)
+        } catch { /* photo writing below reports its own failures */ }
+
+        var restoredPhotos = 0
+        for photo in backup.photos {
+            if let data = Data(base64Encoded: photo.data) {
+                do {
+                    try data.write(to: photoDirectory.appendingPathComponent(photo.name), options: .atomic)
+                    restoredPhotos += 1
+                } catch { /* skip broken photo */ }
+            }
+        }
+
+        switch mode {
+        case .merge:
+            var mergedEntries = entries
+            for entry in backup.entries {
+                if let index = mergedEntries.firstIndex(where: { $0.id == entry.id }) {
+                    mergedEntries[index] = entry
+                } else {
+                    mergedEntries.append(entry)
+                }
+            }
+            var mergedProjects = projects
+            for project in backup.projects {
+                if let index = mergedProjects.firstIndex(where: { $0.id == project.id }) {
+                    mergedProjects[index] = project
+                } else {
+                    mergedProjects.append(project)
+                }
+            }
+            entries = mergedEntries
+            projects = mergedProjects
+
+        case .replace:
+            if let contents = try? FileManager.default.contentsOfDirectory(atPath: photoDirectory.path) {
+                for file in contents {
+                    try? FileManager.default.removeItem(at: photoDirectory.appendingPathComponent(file))
+                }
+            }
+            entries = backup.entries
+            projects = backup.projects
+        }
+
+        save()
+        saveProjects()
+        return RestoreResult(entries: backup.entries.count, projects: backup.projects.count, photos: restoredPhotos)
+    }
+
     // MARK: Helpers
 
     private static func scaledImage(_ image: UIImage, maxDimension: CGFloat) -> UIImage {
