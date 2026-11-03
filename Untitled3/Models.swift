@@ -268,6 +268,9 @@ struct YarnEntry: Identifiable, Codable, Equatable {
     /// Low-yarn reminder threshold as a percentage of a full skein.
     /// nil means "use the app-wide default from Settings".
     var lowThresholdPct: Double?
+    /// Optional collection this entry belongs to (e.g. "Sock yarn").
+    /// An entry belongs to at most one collection; nil means uncategorized.
+    var collectionName: String?
     /// Reminder bookkeeping for the current low episode. Optional so older
     /// stash files (without these keys) still decode.
     var lowReminderFired: Bool?

@@ -13,6 +13,7 @@ struct StashHomeView: View {
     @State private var filterFiber: String?
     @State private var filterFamily: String?
     @State private var filterLot: String?
+    @State private var filterCollection: String?
     @State private var showAmountFilter = false
     @State private var minAmountText = ""
     @State private var minUnit: AmountUnit = .grams
@@ -44,6 +45,7 @@ struct StashHomeView: View {
 
     private var hasActiveFilters: Bool {
         filterWeight != nil || filterFiber != nil || filterFamily != nil || filterLot != nil
+            || filterCollection != nil
             || (showAmountFilter && !(minAmountText.isEmpty || Double(minAmountText) == 0))
     }
 
@@ -63,6 +65,8 @@ struct StashHomeView: View {
                 if let fiber = filterFiber, entry.fiber.lowercased() != fiber.lowercased() { return false }
                 if let family = filterFamily, entry.colorFamily != family { return false }
                 if let lot = filterLot, entry.dyeLot?.lowercased() != lot.lowercased() { return false }
+                if let collection = filterCollection,
+                   entry.collectionName?.lowercased() != collection.lowercased() { return false }
                 if showAmountFilter, let minVal = Double(minAmountText), minVal > 0 {
                     // Compare within the same unit family; entries in the other
                     // family keep their place in the list.
@@ -301,6 +305,20 @@ struct StashHomeView: View {
                         .pickerStyle(.inline)
                     }
 
+                    filterMenu(
+                        title: filterCollection ?? "Collection",
+                        icon: "folder",
+                        isActive: filterCollection != nil
+                    ) {
+                        Picker("Collection", selection: $filterCollection) {
+                            Text("Any collection").tag(String?.none)
+                            ForEach(store.collectionNames, id: \.self) { name in
+                                Text(name).tag(String?.some(name))
+                            }
+                        }
+                        .pickerStyle(.inline)
+                    }
+
                     Button {
                         withAnimation(.snappy) { showAmountFilter.toggle() }
                     } label: {
@@ -324,6 +342,7 @@ struct StashHomeView: View {
                                 filterFiber = nil
                                 filterFamily = nil
                                 filterLot = nil
+                                filterCollection = nil
                                 showAmountFilter = false
                                 minAmountText = ""
                             }
@@ -530,6 +549,13 @@ struct YarnCardView: View {
                     .font(.caption)
                     .foregroundStyle(Theme.muted)
                     .lineLimit(1)
+
+                if let collection = entry.collectionName, !collection.isEmpty {
+                    Label(collection, systemImage: "folder")
+                        .font(.caption2.weight(.semibold))
+                        .foregroundStyle(Theme.teal)
+                        .lineLimit(1)
+                }
 
                 HStack(spacing: 3) {
                     Text(isReserved

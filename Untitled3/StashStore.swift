@@ -215,6 +215,19 @@ final class StashStore: ObservableObject {
         }
     }
 
+    // MARK: Collections
+
+    /// The collection names currently in use, alphabetically.
+    var collectionNames: [String] {
+        var seen: Set<String> = []
+        return entries
+            .compactMap { entry -> String? in
+                guard let name = entry.collectionName, !name.isEmpty else { return nil }
+                return seen.insert(name).inserted ? name : nil
+            }
+            .sorted()
+    }
+
     // MARK: Projects & reservations
 
     func entry(id: UUID) -> YarnEntry? {

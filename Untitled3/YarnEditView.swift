@@ -22,6 +22,8 @@ struct YarnEditView: View {
     @State private var isLeftover = false
     @State private var notes = ""
     @State private var lowThresholdPct: Double?
+    @State private var collectionChoice: String?
+    @State private var newCollectionName = ""
     @State private var photoFiles: [String] = []
     @State private var removedPhotoFiles: [String] = []
     @State private var pickerItems: [PhotosPickerItem] = []
@@ -117,11 +119,27 @@ struct YarnEditView: View {
             TextField("Dye lot (optional, e.g. 2019-07)", text: $dyeLot)
                 .autocorrectionDisabled()
 
+            Picker("Collection", selection: $collectionChoice) {
+                Text("No collection").tag(String?.none)
+                ForEach(store.collectionNames, id: \.self) { name in
+                    Text(name).tag(String?.some(name))
+                }
+                Text("New collection…").tag(String?.some(Self.newCollectionSentinel))
+            }
+
+            if collectionChoice == Self.newCollectionSentinel {
+                TextField("Collection name (e.g. Sock yarn)", text: $newCollectionName)
+                    .autocorrectionDisabled()
+            }
+
             Toggle(isOn: $isLeftover) {
                 Text("This is a leftover or partial skein")
             }
         }
     }
+
+    /// The picker tag that reveals the "new collection" text field.
+    private static let newCollectionSentinel = "__new__"
 
     private var colorSection: some View {
         Section("Color") {
@@ -286,6 +304,8 @@ struct YarnEditView: View {
         isLeftover = entry.isLeftover
         notes = entry.notes
         lowThresholdPct = entry.lowThresholdPct
+        collectionChoice = entry.collectionName
+        newCollectionName = ""
         photoFiles = entry.photoFiles
         loadedExisting = true
     }
@@ -339,6 +359,10 @@ struct YarnEditView: View {
         entry.isLeftover = isLeftover
         entry.notes = notes
         entry.lowThresholdPct = lowThresholdPct
+        let trimmedNew = newCollectionName.trimmingCharacters(in: .whitespaces)
+        entry.collectionName = collectionChoice == Self.newCollectionSentinel
+            ? (trimmedNew.isEmpty ? nil : trimmedNew)
+            : collectionChoice
         entry.photoFiles = photoFiles
 
         if isUnstoredDraft {
