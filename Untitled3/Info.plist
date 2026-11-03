@@ -21,6 +21,8 @@
 	</array>
 	<key>UILaunchScreen</key>
 	<dict/>
+	<key>NSCameraUsageDescription</key>
+	<string>Skeinkeeper uses the camera to photograph yarn skeins, labels and dye lots for your stash.</string>
 	<key>UISupportedInterfaceOrientations~ipad</key>
 	<array>
 		<string>UIInterfaceOrientationLandscapeLeft</string>

@@ -23,6 +23,8 @@ struct YarnEditView: View {
     @State private var photoFiles: [String] = []
     @State private var removedPhotoFiles: [String] = []
     @State private var pickerItems: [PhotosPickerItem] = []
+    @State private var showCamera = false
+    @State private var cameraErrorText: String?
     @State private var loadedExisting = false
 
     private var amountValue: Double? {
@@ -63,6 +65,21 @@ struct YarnEditView: View {
             .onAppear { populate() }
             .onChange(of: pickerItems) { _, newItems in
                 handlePickedPhotos(newItems)
+            }
+            .sheet(isPresented: $showCamera) {
+                CameraPicker(onCaptured: handleCaptured(image:), onError: { message in
+                    cameraErrorText = message
+                })
+                .ignoresSafeArea()
+            }
+            .alert("Couldn't take photo",
+                   isPresented: Binding(
+                       get: { cameraErrorText != nil },
+                       set: { if !$0 { cameraErrorText = nil } }
+                   )) {
+                Button("OK", role: .cancel) {}
+            } message: {
+                Text(cameraErrorText ?? "")
             }
         }
         .preferredColorScheme(.light)
@@ -183,6 +200,29 @@ struct YarnEditView: View {
                             .fill(Theme.tealSoft)
                     )
                 }
+
+                Button {
+                    if UIImagePickerController.isSourceTypeAvailable(.camera) {
+                        showCamera = true
+                    } else {
+                        cameraErrorText = "The camera isn't available on this device."
+                    }
+                } label: {
+                    VStack(spacing: 4) {
+                        Image(systemName: "camera")
+                            .font(.title3)
+                        Text("Take")
+                            .font(.caption2.weight(.medium))
+                    }
+                    .foregroundStyle(Theme.teal)
+                    .frame(height: 72)
+                    .frame(maxWidth: .infinity)
+                    .background(
+                        RoundedRectangle(cornerRadius: 10)
+                            .fill(Theme.tealSoft)
+                    )
+                }
+                .buttonStyle(.plain)
             }
             .padding(.vertical, 4)
         }
@@ -227,6 +267,20 @@ struct YarnEditView: View {
             }
             photoFiles.append(contentsOf: newFiles)
             pickerItems = []
+        }
+    }
+
+    /// Runs a camera capture through the same downscale-and-store pipeline as
+    /// library photos: encode, then hand the data to the store's photo saver.
+    private func handleCaptured(image: UIImage) {
+        guard let data = image.jpegData(compressionQuality: 0.9) else {
+            cameraErrorText = "The photo couldn't be saved."
+            return
+        }
+        if let file = store.savePhotoData(data) {
+            photoFiles.append(file)
+        } else {
+            cameraErrorText = "The photo couldn't be saved."
         }
     }
 
