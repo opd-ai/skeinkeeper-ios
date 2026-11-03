@@ -90,6 +90,14 @@ final class StashStore: ObservableObject {
         save()
     }
 
+    /// Promotes a leftover to a full stash entry (or back to a leftover).
+    func setIsLeftover(_ entryID: UUID, isLeftover: Bool) {
+        if let index = entries.firstIndex(where: { $0.id == entryID }) {
+            entries[index].isLeftover = isLeftover
+            save()
+        }
+    }
+
     // MARK: Projects & reservations
 
     func entry(id: UUID) -> YarnEntry? {

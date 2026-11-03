@@ -101,6 +101,15 @@ struct StashHomeView: View {
             .background(Theme.cream.ignoresSafeArea())
             .scrollContentBackground(.hidden)
             .toolbar {
+                ToolbarItem(placement: .topBarLeading) {
+                    NavigationLink {
+                        RemnantShelfView(store: store)
+                    } label: {
+                        Image(systemName: "archivebox")
+                            .foregroundStyle(Theme.teal)
+                    }
+                    .accessibilityLabel("Remnant shelf")
+                }
                 ToolbarItem(placement: .topBarTrailing) {
                     Button {
                         showAdd = true
