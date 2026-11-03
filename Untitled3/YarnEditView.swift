@@ -39,6 +39,13 @@ struct YarnEditView: View {
         !name.trimmingCharacters(in: .whitespaces).isEmpty && amountValue != nil
     }
 
+    /// True for a brand-new entry or a draft (e.g. a wishlist item moving into
+    /// the stash) that carries an id but isn't stored yet.
+    private var isUnstoredDraft: Bool {
+        guard let existing else { return true }
+        return store.entry(id: existing.id) == nil
+    }
+
     var body: some View {
         NavigationStack {
             Form {
@@ -50,7 +57,7 @@ struct YarnEditView: View {
             }
             .scrollContentBackground(.hidden)
             .background(Theme.cream)
-            .navigationTitle(existing == nil ? "Add Yarn" : "Edit Yarn")
+            .navigationTitle(isUnstoredDraft ? "Add Yarn" : "Edit Yarn")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
@@ -303,7 +310,7 @@ struct YarnEditView: View {
         entry.notes = notes
         entry.photoFiles = photoFiles
 
-        if existing == nil {
+        if isUnstoredDraft {
             store.add(entry)
         } else {
             removedPhotoFiles.forEach { store.deletePhotoFile($0) }

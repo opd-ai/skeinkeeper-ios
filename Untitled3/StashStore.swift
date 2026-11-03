@@ -10,6 +10,7 @@ import UIKit
 final class StashStore: ObservableObject {
     @Published var entries: [YarnEntry] = []
     @Published var projects: [Project] = []
+    @Published var wishlist: [WishlistItem] = []
 
     private let documents = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
 
@@ -21,6 +22,10 @@ final class StashStore: ObservableObject {
         documents.appendingPathComponent("projects.json")
     }
 
+    private var wishlistURL: URL {
+        documents.appendingPathComponent("wishlist.json")
+    }
+
     private var photoDirectory: URL {
         documents.appendingPathComponent("Photos", isDirectory: true)
     }
@@ -28,6 +33,7 @@ final class StashStore: ObservableObject {
     init() {
         load()
         loadProjects()
+        loadWishlist()
     }
 
     // MARK: Persistence
@@ -68,6 +74,59 @@ final class StashStore: ObservableObject {
         if let data = try? encoder.encode(projects) {
             try? data.write(to: projectsURL, options: .atomic)
         }
+    }
+
+    // MARK: Wishlist persistence
+
+    func loadWishlist() {
+        guard let data = try? Data(contentsOf: wishlistURL) else { return }
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        if let decoded = try? decoder.decode([WishlistItem].self, from: data) {
+            wishlist = decoded
+        }
+    }
+
+    func saveWishlist() {
+        let encoder = JSONEncoder()
+        encoder.dateEncodingStrategy = .iso8601
+        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+        if let data = try? encoder.encode(wishlist) {
+            try? data.write(to: wishlistURL, options: .atomic)
+        }
+    }
+
+    func addWishlistItem(_ item: WishlistItem) {
+        wishlist.insert(item, at: 0)
+        saveWishlist()
+    }
+
+    func updateWishlistItem(_ item: WishlistItem) {
+        if let index = wishlist.firstIndex(where: { $0.id == item.id }) {
+            wishlist[index] = item
+            saveWishlist()
+        }
+    }
+
+    func deleteWishlistItem(_ item: WishlistItem) {
+        wishlist.removeAll { $0.id == item.id }
+        saveWishlist()
+    }
+
+    /// Builds a draft stash entry from a wishlist item: name, weight, fiber and
+    /// color carry over, the unit comes from the item's target quantity (grams
+    /// when no target was set), and the amount starts as a fresh full skein.
+    func makeStashEntry(from item: WishlistItem) -> YarnEntry {
+        var entry = YarnEntry()
+        entry.id = item.id
+        entry.name = item.name
+        entry.weight = item.weight
+        entry.customWeight = item.customWeight
+        entry.fiber = item.fiber
+        entry.colorName = item.colorName
+        entry.unit = item.targetUnit
+        entry.amount = entry.freshSkeinAmount
+        return entry
     }
 
     // MARK: Mutations

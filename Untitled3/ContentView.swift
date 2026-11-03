@@ -20,6 +20,10 @@ struct ContentView: View {
                 .tabItem {
                     Label("Projects", systemImage: "checklist")
                 }
+            WishlistView(store: store)
+                .tabItem {
+                    Label("Wishlist", systemImage: "bag")
+                }
         }
         .tint(Theme.teal)
     }

@@ -286,3 +286,28 @@ struct YarnEntry: Identifiable, Codable, Equatable {
             : unit.convert(weight.metersPer100g, to: unit)
     }
 }
+// MARK: - Wishlist
+
+/// A yarn the user wants to buy. Lives outside the stash until it is moved in.
+struct WishlistItem: Identifiable, Codable, Equatable {
+    var id: UUID = UUID()
+    var name: String = ""
+    var weight: YarnWeight = .worsted
+    var customWeight: String = ""
+    var fiber: String = ""
+    var colorName: String = YarnColorPreset.all[0].name
+    var shopURL: String = ""
+    var targetAmount: Double?
+    var targetUnit: AmountUnit = .grams
+    var dateAdded: Date = Date()
+
+    var displayWeight: String {
+        weight == .custom
+            ? (customWeight.isEmpty ? "Custom" : customWeight)
+            : weight.rawValue
+    }
+
+    var colorPreset: YarnColorPreset? {
+        YarnColorPreset.preset(named: colorName)
+    }
+}
