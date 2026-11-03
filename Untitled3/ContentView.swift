@@ -28,6 +28,11 @@ struct ContentView: View {
                     Label("Wishlist", systemImage: "bag")
                 }
                 .tag(2)
+            YarnTagsView(store: store)
+                .tabItem {
+                    Label("Tags", systemImage: "tag")
+                }
+                .tag(3)
         }
         .tint(Theme.teal)
         .onOpenURL { url in
