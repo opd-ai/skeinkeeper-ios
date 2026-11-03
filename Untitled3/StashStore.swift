@@ -22,9 +22,15 @@ final class StashStore: ObservableObject {
     @Published var defaultLowThresholdPct: Double {
         didSet { UserDefaults.standard.set(defaultLowThresholdPct, forKey: Self.lowThresholdKey) }
     }
+    /// The stash-down goal, a target total stash weight in kilograms.
+    /// 0 means no goal is set.
+    @Published var stashDownGoalKg: Double {
+        didSet { UserDefaults.standard.set(stashDownGoalKg, forKey: Self.stashDownGoalKey) }
+    }
 
     private static let lowEnabledKey = "lowRemindersEnabled"
     private static let lowThresholdKey = "lowReminderDefaultPct"
+    private static let stashDownGoalKey = "stashDownGoalKg"
 
     /// Choices offered for the low-yarn threshold, in percent of a full skein.
     static let lowThresholdChoices: [Double] = [10, 15, 20, 25, 30, 40, 50]
@@ -50,8 +56,10 @@ final class StashStore: ObservableObject {
     init() {
         let enabled = UserDefaults.standard.object(forKey: Self.lowEnabledKey) as? Bool ?? true
         let threshold = UserDefaults.standard.object(forKey: Self.lowThresholdKey) as? Double ?? 25
+        let goal = UserDefaults.standard.object(forKey: Self.stashDownGoalKey) as? Double ?? 0
         _lowRemindersEnabled = Published(initialValue: enabled)
         _defaultLowThresholdPct = Published(initialValue: threshold)
+        _stashDownGoalKg = Published(initialValue: goal)
         load()
         loadProjects()
         loadWishlist()
@@ -216,6 +224,20 @@ final class StashStore: ObservableObject {
     }
 
     // MARK: Collections
+
+    /// Total stash weight in grams. Weight-unit entries convert directly;
+    /// length-unit entries use the yarn weight's typical meters per 100 g.
+    var totalStashGrams: Double {
+        entries.reduce(0.0) { $0 + Self.stashGrams(of: $1) }
+    }
+
+    static func stashGrams(of entry: YarnEntry) -> Double {
+        if entry.unit.family == .weight {
+            return entry.amount * entry.unit.factorToBase
+        }
+        let meters = entry.amount * entry.unit.factorToBase
+        return meters / entry.weight.metersPer100g * 100
+    }
 
     /// The collection names currently in use, alphabetically.
     var collectionNames: [String] {

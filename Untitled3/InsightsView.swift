@@ -133,6 +133,7 @@ struct InsightsView: View {
                     emptyState
                 } else {
                     weightCard
+                    goalCard
                     colorCard
                     if !collectionStats.isEmpty {
                         collectionCard
@@ -225,6 +226,90 @@ struct InsightsView: View {
                 }
             }
             Text("Collection grams include entries entered in meters or yards, converted with typical yarn averages.")
+                .font(.caption2)
+                .foregroundStyle(Theme.muted)
+        }
+    }
+
+    // MARK: Stash-down goal
+
+    private var goalGrams: Double {
+        store.stashDownGoalKg * 1000
+    }
+
+    private var goalFraction: Double {
+        guard goalGrams > 0 else { return 0 }
+        return min(1, store.totalStashGrams / goalGrams)
+    }
+
+    private var goalPercentText: String {
+        guard goalGrams > 0 else { return "" }
+        let pct = store.totalStashGrams / goalGrams * 100
+        return "\(Int(pct.rounded()))%"
+    }
+
+    private var goalRemainingText: String {
+        let remaining = store.totalStashGrams - goalGrams
+        if remaining <= 0.5 {
+            return "You're at or under your goal — keep stitching!"
+        }
+        return "\(gramText(remaining)) remain to use up"
+    }
+
+    private var goalValueText: String {
+        store.stashDownGoalKg <= 0
+            ? "Not set"
+            : String(format: "%.1f kg", store.stashDownGoalKg)
+    }
+
+    private var goalCard: some View {
+        card {
+            cardTitle("Stash-down goal", icon: "target")
+
+            if store.stashDownGoalKg > 0 {
+                GeometryReader { geo in
+                    ZStack(alignment: .leading) {
+                        Capsule().fill(Theme.tealSoft)
+                        Capsule()
+                            .fill(Theme.teal)
+                            .frame(width: max(8, geo.size.width * goalFraction))
+                    }
+                }
+                .frame(height: 14)
+                .animation(.snappy, value: goalFraction)
+
+                HStack {
+                    Text("\(gramText(store.totalStashGrams)) in stash")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(Theme.ink)
+                    Spacer(minLength: 0)
+                    Text(goalPercentText)
+                        .font(.subheadline.weight(.bold))
+                        .foregroundStyle(Theme.teal)
+                }
+
+                Text(goalRemainingText)
+                    .font(.caption)
+                    .foregroundStyle(Theme.terracotta)
+            } else {
+                Text("Set a target total weight, then use your projects to whittle the stash down to it.")
+                    .font(.subheadline)
+                    .foregroundStyle(Theme.muted)
+            }
+
+            HStack {
+                Text("Goal")
+                    .font(.subheadline)
+                    .foregroundStyle(Theme.ink)
+                Spacer(minLength: 0)
+                Stepper(value: $store.stashDownGoalKg, in: 0...50, step: 0.5) {
+                    Text(goalValueText)
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(store.stashDownGoalKg > 0 ? Theme.teal : Theme.muted)
+                }
+            }
+
+            Text("All figures are user-entered estimates.")
                 .font(.caption2)
                 .foregroundStyle(Theme.muted)
         }
