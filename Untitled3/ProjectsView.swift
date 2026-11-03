@@ -39,6 +39,15 @@ struct ProjectsView: View {
             }
             .background(Theme.cream.ignoresSafeArea())
             .toolbar {
+                ToolbarItem(placement: .topBarLeading) {
+                    NavigationLink {
+                        RowCounterView(store: store)
+                    } label: {
+                        Image(systemName: "number.square")
+                            .foregroundStyle(Theme.teal)
+                    }
+                    .accessibilityLabel("Row counter")
+                }
                 ToolbarItem(placement: .topBarTrailing) {
                     Button {
                         showAdd = true
