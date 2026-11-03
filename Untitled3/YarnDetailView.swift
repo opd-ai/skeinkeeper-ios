@@ -142,8 +142,24 @@ struct YarnDetailView: View {
                     .font(.subheadline)
                     .foregroundStyle(Theme.muted)
             }
+            Label(Self.addedText(entry.dateAdded), systemImage: "calendar")
+                .font(.caption2)
+                .foregroundStyle(Theme.muted)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    /// How long the skein has been in the stash, from its add date.
+    private static func addedText(_ date: Date) -> String {
+        let calendar = Calendar.current
+        let days = calendar.dateComponents(
+            [.day],
+            from: calendar.startOfDay(for: date),
+            to: calendar.startOfDay(for: Date())
+        ).day ?? 0
+        if days <= 0 { return "Added today" }
+        if days == 1 { return "Added yesterday" }
+        return "Added \(days) days ago"
     }
 
     private func amountCard(for entry: YarnEntry) -> some View {

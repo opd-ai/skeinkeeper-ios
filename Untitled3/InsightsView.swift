@@ -100,6 +100,20 @@ struct InsightsView: View {
         entries.filter(\.isLeftover).count
     }
 
+    /// The five entries that have sat in the stash the longest.
+    private var oldestEntries: [YarnEntry] {
+        Array(entries.sorted { $0.dateAdded < $1.dateAdded }.prefix(5))
+    }
+
+    private static func daysInStash(_ date: Date) -> Int {
+        let calendar = Calendar.current
+        return calendar.dateComponents(
+            [.day],
+            from: calendar.startOfDay(for: date),
+            to: calendar.startOfDay(for: Date())
+        ).day ?? 0
+    }
+
     private var skeinCount: Int {
         entries.count - leftoverCount
     }
@@ -124,6 +138,7 @@ struct InsightsView: View {
                         collectionCard
                     }
                     fiberCard
+                    oldestCard
                     shapeCard
                 }
 
@@ -233,6 +248,38 @@ struct InsightsView: View {
                     Divider()
                 }
             }
+        }
+    }
+
+    private var oldestCard: some View {
+        card {
+            cardTitle("Oldest skeins", icon: "calendar")
+            ForEach(oldestEntries) { entry in
+                HStack(spacing: 10) {
+                    Circle()
+                        .fill(entry.colorPreset?.color ?? Theme.muted)
+                        .frame(width: 12, height: 12)
+                        .overlay(Circle().strokeBorder(.white, lineWidth: 1.5))
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(entry.name.isEmpty ? "Unnamed yarn" : entry.name)
+                            .font(.subheadline)
+                            .foregroundStyle(Theme.ink)
+                            .lineLimit(1)
+                        Text("Added \(Self.dateText(entry.dateAdded))")
+                            .font(.caption2)
+                            .foregroundStyle(Theme.muted)
+                    }
+                    Spacer(minLength: 0)
+                    Text(Self.daysInStash(entry.dateAdded) <= 0
+                         ? "New"
+                         : "\(Self.daysInStash(entry.dateAdded)) days")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(Theme.terracotta)
+                }
+            }
+            Text("The skeins that have waited the longest — perfect candidates for stash diving.")
+                .font(.caption2)
+                .foregroundStyle(Theme.muted)
         }
     }
 
