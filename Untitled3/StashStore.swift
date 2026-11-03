@@ -6,12 +6,28 @@
 import SwiftUI
 import UIKit
 import WidgetKit
+import UserNotifications
 
 @MainActor
 final class StashStore: ObservableObject {
     @Published var entries: [YarnEntry] = []
     @Published var projects: [Project] = []
     @Published var wishlist: [WishlistItem] = []
+
+    /// Whether low-yarn notifications are sent (the bell list always works).
+    @Published var lowRemindersEnabled: Bool {
+        didSet { UserDefaults.standard.set(lowRemindersEnabled, forKey: Self.lowEnabledKey) }
+    }
+    /// The app-wide default low threshold, as a percentage of a full skein.
+    @Published var defaultLowThresholdPct: Double {
+        didSet { UserDefaults.standard.set(defaultLowThresholdPct, forKey: Self.lowThresholdKey) }
+    }
+
+    private static let lowEnabledKey = "lowRemindersEnabled"
+    private static let lowThresholdKey = "lowReminderDefaultPct"
+
+    /// Choices offered for the low-yarn threshold, in percent of a full skein.
+    static let lowThresholdChoices: [Double] = [10, 15, 20, 25, 30, 40, 50]
 
     private let documents = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
 
@@ -32,10 +48,15 @@ final class StashStore: ObservableObject {
     }
 
     init() {
+        let enabled = UserDefaults.standard.object(forKey: Self.lowEnabledKey) as? Bool ?? true
+        let threshold = UserDefaults.standard.object(forKey: Self.lowThresholdKey) as? Double ?? 25
+        _lowRemindersEnabled = Published(initialValue: enabled)
+        _defaultLowThresholdPct = Published(initialValue: threshold)
         load()
         loadProjects()
         loadWishlist()
         writeWidgetMirror()
+        evaluateLowReminders()
     }
 
     // MARK: Persistence
@@ -58,6 +79,7 @@ final class StashStore: ObservableObject {
         }
         writeWidgetMirror()
         WidgetCenter.shared.reloadAllTimelines()
+        evaluateLowReminders()
     }
 
     // MARK: Projects persistence
@@ -162,15 +184,18 @@ final class StashStore: ObservableObject {
     }
 
     /// Quick-add: duplicates an entry as a fresh skein. Weight, custom weight,
-    /// fiber, color, unit, name and notes are carried over; the amount resets
-    /// to a fresh full-skein quantity, the leftover flag clears, and photos are
-    /// duplicated on disk so each entry owns its own copies.
+    /// fiber, color, unit, name, notes and the low threshold are carried over;
+    /// the amount resets to a fresh full-skein quantity, the leftover flag and
+    /// reminder bookkeeping clear, and photos are duplicated on disk so each
+    /// entry owns its own copies.
     func duplicateEntry(_ entry: YarnEntry) {
         var copy = entry
         copy.id = UUID()
         copy.dateAdded = Date()
         copy.amount = entry.freshSkeinAmount
         copy.isLeftover = false
+        copy.lowReminderFired = nil
+        copy.lowReminderDismissed = nil
         copy.photoFiles = entry.photoFiles.compactMap { duplicatePhotoFile($0) }
         entries.insert(copy, at: 0)
         save()
@@ -322,6 +347,83 @@ final class StashStore: ObservableObject {
         }
         let meters = consumed.amount * consumed.unit.factorToBase
         return meters / consumed.weight.metersPer100g * 100
+    }
+
+    // MARK: Low-yarn reminders
+
+    /// The threshold that applies to an entry: its own setting, or the
+    /// app-wide default, as a percentage of a full skein.
+    func lowThresholdPct(for entry: YarnEntry) -> Double {
+        entry.lowThresholdPct ?? defaultLowThresholdPct
+    }
+
+    /// The amount (in the entry's own unit) below which the entry counts as
+    /// running low: the chosen percentage of one full skein.
+    func lowThresholdAmount(for entry: YarnEntry) -> Double {
+        entry.freshSkeinAmount * lowThresholdPct(for: entry) / 100
+    }
+
+    func isLow(_ entry: YarnEntry) -> Bool {
+        entry.amount <= lowThresholdAmount(for: entry)
+    }
+
+    /// The bell list on the Stash home: entries running low that haven't
+    /// been dismissed by the user.
+    var lowEntries: [YarnEntry] {
+        entries.filter { isLow($0) && $0.lowReminderDismissed != true }
+    }
+
+    /// Sends the notification when enabling reminders, so the permission
+    /// prompt appears at a moment the user chose.
+    func requestReminderAuthorization() {
+        UNUserNotificationCenter.current()
+            .requestAuthorization(options: [.alert, .sound]) { _, _ in }
+    }
+
+    /// Evaluates every entry against its low threshold. A reminder fires at
+    /// most once per low episode: the flag resets when the yarn is refilled
+    /// above the threshold, so a later dip can remind again. Dismissed entries
+    /// stay quiet until they are refilled.
+    func evaluateLowReminders() {
+        var changed = false
+        for index in entries.indices {
+            let entry = entries[index]
+            if isLow(entry) {
+                guard entry.lowReminderDismissed != true,
+                      entry.lowReminderFired != true else { continue }
+                entries[index].lowReminderFired = true
+                changed = true
+                if lowRemindersEnabled {
+                    scheduleLowNotification(for: entry, pct: lowThresholdPct(for: entry))
+                }
+            } else if entry.lowReminderFired == true || entry.lowReminderDismissed == true {
+                // Refilled above the threshold: re-arm for the next episode.
+                entries[index].lowReminderFired = nil
+                entries[index].lowReminderDismissed = nil
+                changed = true
+            }
+        }
+        if changed { save() }
+    }
+
+    /// Hides an entry from the bell list until it is refilled.
+    func dismissLowReminder(entryID: UUID) {
+        guard let index = entries.firstIndex(where: { $0.id == entryID }) else { return }
+        entries[index].lowReminderDismissed = true
+        save()
+    }
+
+    private func scheduleLowNotification(for entry: YarnEntry, pct: Double) {
+        let content = UNMutableNotificationContent()
+        content.title = "Running low: \(entry.name.isEmpty ? "untitled yarn" : entry.name)"
+        content.body = "≈ \(entry.formattedAmount) \(entry.unit.rawValue) left — below your \(Int(pct))%-of-a-skein threshold."
+        content.sound = .default
+        let request = UNNotificationRequest(
+            identifier: "low-\(entry.id.uuidString)",
+            content: content,
+            trigger: nil
+        )
+        UNUserNotificationCenter.current().add(request)
     }
 
     // MARK: Photos

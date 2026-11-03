@@ -21,6 +21,7 @@ struct YarnEditView: View {
     @State private var unit: AmountUnit = .grams
     @State private var isLeftover = false
     @State private var notes = ""
+    @State private var lowThresholdPct: Double?
     @State private var photoFiles: [String] = []
     @State private var removedPhotoFiles: [String] = []
     @State private var pickerItems: [PhotosPickerItem] = []
@@ -53,6 +54,7 @@ struct YarnEditView: View {
                 detailsSection
                 colorSection
                 amountSection
+                lowReminderSection
                 photosSection
                 notesSection
             }
@@ -177,6 +179,26 @@ struct YarnEditView: View {
         }
     }
 
+    private var lowReminderSection: some View {
+        Section {
+            Picker("Remind me below", selection: $lowThresholdPct) {
+                Text("App default (\(Int(store.defaultLowThresholdPct))%)").tag(Double?.none)
+                ForEach(StashStore.lowThresholdChoices, id: \.self) { pct in
+                    Text("\(Int(pct))% of a full skein").tag(Double?.some(pct))
+                }
+            }
+        } header: {
+            Text("Low-yarn reminder")
+        } footer: {
+            let threshold = lowThresholdPct ?? store.defaultLowThresholdPct
+            let full = unit.family == .weight
+                ? unit.convert(100, to: unit)
+                : unit.convert(weight.metersPer100g, to: unit)
+            let value = full * threshold / 100
+            Text("A full skein is ≈ \(YarnEntry.formatAmount(full)) \(unit.rawValue), so this reminds you at ≈ \(YarnEntry.formatAmount(value)) \(unit.rawValue). Reminders fire once per skein until it's refilled, and appear in the bell list on the Stash home.")
+        }
+    }
+
     private var photosSection: some View {
         Section("Photos") {
             LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 4), spacing: 10) {
@@ -263,6 +285,7 @@ struct YarnEditView: View {
         unit = entry.unit
         isLeftover = entry.isLeftover
         notes = entry.notes
+        lowThresholdPct = entry.lowThresholdPct
         photoFiles = entry.photoFiles
         loadedExisting = true
     }
@@ -315,6 +338,7 @@ struct YarnEditView: View {
         entry.unit = unit
         entry.isLeftover = isLeftover
         entry.notes = notes
+        entry.lowThresholdPct = lowThresholdPct
         entry.photoFiles = photoFiles
 
         if isUnstoredDraft {

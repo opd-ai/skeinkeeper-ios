@@ -1,0 +1,166 @@
+//
+//  LowStockView.swift
+//  Untitled3
+//
+
+import SwiftUI
+
+/// The bell list on the Stash home: yarn running low, with the reminder
+/// settings (enable toggle and the app-wide default threshold).
+struct LowStockView: View {
+    @Environment(\.dismiss) private var dismiss
+    @ObservedObject var store: StashStore
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 16) {
+                    if store.lowEntries.isEmpty {
+                        emptyState
+                    } else {
+                        Text("\(store.lowEntries.count) \(store.lowEntries.count == 1 ? "skein is" : "skeins are") running low")
+                            .font(.subheadline)
+                            .foregroundStyle(Theme.muted)
+
+                        ForEach(store.lowEntries) { entry in
+                            row(entry)
+                        }
+                    }
+
+                    settingsCard
+                }
+                .padding(.horizontal, 16)
+                .padding(.top, 8)
+                .padding(.bottom, 32)
+            }
+            .background(Theme.cream.ignoresSafeArea())
+            .scrollContentBackground(.hidden)
+            .navigationTitle("Low yarn")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button("Done") { dismiss() }
+                }
+            }
+        }
+        .preferredColorScheme(.light)
+        .tint(Theme.teal)
+    }
+
+    // MARK: Rows
+
+    private func row(_ entry: YarnEntry) -> some View {
+        let threshold = store.lowThresholdAmount(for: entry)
+        let pct = Int(store.lowThresholdPct(for: entry))
+
+        return HStack(spacing: 12) {
+            Circle()
+                .fill(entry.colorPreset?.color ?? Theme.muted)
+                .frame(width: 30, height: 30)
+                .overlay(Circle().strokeBorder(.white, lineWidth: 2))
+
+            VStack(alignment: .leading, spacing: 2) {
+                Text(entry.name.isEmpty ? "Untitled yarn" : entry.name)
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(Theme.ink)
+                    .lineLimit(1)
+                Text("≈ \(entry.formattedAmount) \(entry.unit.rawValue) left · \(pct)% of a skein (\(YarnEntry.formatAmount(threshold)) \(entry.unit.rawValue))")
+                    .font(.caption)
+                    .foregroundStyle(Theme.muted)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+            }
+
+            Spacer(minLength: 0)
+
+            Button {
+                withAnimation(.snappy) {
+                    store.dismissLowReminder(entryID: entry.id)
+                }
+            } label: {
+                Image(systemName: "xmark.circle.fill")
+                    .font(.title3)
+                    .foregroundStyle(Theme.muted.opacity(0.6))
+            }
+            .accessibilityLabel("Dismiss reminder for \(entry.name)")
+        }
+        .padding(12)
+        .background(RoundedRectangle(cornerRadius: 16).fill(Theme.card))
+        .shadow(color: .black.opacity(0.05), radius: 5, y: 2)
+    }
+
+    private var emptyState: some View {
+        VStack(spacing: 12) {
+            Image(systemName: "bell.slash")
+                .font(.system(size: 40))
+                .foregroundStyle(Theme.muted)
+            Text("Nothing is running low")
+                .font(.headline)
+                .foregroundStyle(Theme.ink)
+            Text("You'll see skeins here when their remaining amount drops below the threshold.")
+                .font(.subheadline)
+                .foregroundStyle(Theme.muted)
+                .multilineTextAlignment(.center)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 48)
+        .background(RoundedRectangle(cornerRadius: 22).fill(Theme.card))
+    }
+
+    // MARK: Settings
+
+    private var settingsCard: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Text("Reminder settings")
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(Theme.ink)
+
+            Toggle(isOn: Binding(
+                get: { store.lowRemindersEnabled },
+                set: { enabled in
+                    store.lowRemindersEnabled = enabled
+                    if enabled { store.requestReminderAuthorization() }
+                }
+            )) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Notifications")
+                        .font(.subheadline)
+                    Text("Get a system notification when a skein first runs low.")
+                        .font(.caption)
+                        .foregroundStyle(Theme.muted)
+                }
+            }
+
+            VStack(alignment: .leading, spacing: 6) {
+                HStack {
+                    Text("Default threshold")
+                        .font(.subheadline)
+                    Spacer()
+                    Text("\(Int(store.defaultLowThresholdPct))% of a full skein")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(Theme.teal)
+                }
+                Picker("Default threshold", selection: Binding(
+                    get: { store.defaultLowThresholdPct },
+                    set: { store.defaultLowThresholdPct = $0 }
+                )) {
+                    ForEach(StashStore.lowThresholdChoices, id: \.self) { pct in
+                        Text("\(Int(pct))%").tag(pct)
+                    }
+                }
+                .pickerStyle(.segmented)
+            }
+
+            Text("Each skein can also set its own threshold in the yarn editor. Reminders fire once per skein until it is refilled, and thresholds are estimates — Skeinkeeper doesn't measure your yarn.")
+                .font(.caption)
+                .foregroundStyle(Theme.muted)
+        }
+        .padding(16)
+        .background(RoundedRectangle(cornerRadius: 20).fill(Theme.card))
+        .shadow(color: .black.opacity(0.05), radius: 5, y: 2)
+    }
+}
+
+#Preview {
+    LowStockView(store: StashStore())
+}

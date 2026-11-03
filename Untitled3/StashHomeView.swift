@@ -18,6 +18,7 @@ struct StashHomeView: View {
     @State private var minUnit: AmountUnit = .grams
     @State private var showAdd = false
     @State private var showBackup = false
+    @State private var showLowStock = false
 
     @AppStorage("hasSeenEstimateHint") private var hasSeenEstimateHint = false
 
@@ -133,6 +134,21 @@ struct StashHomeView: View {
                 }
                 ToolbarItemGroup(placement: .topBarTrailing) {
                     Button {
+                        showLowStock = true
+                    } label: {
+                        Image(systemName: store.lowEntries.isEmpty ? "bell" : "bell.fill")
+                            .foregroundStyle(Theme.teal)
+                            .overlay(alignment: .topTrailing) {
+                                if !store.lowEntries.isEmpty {
+                                    Circle()
+                                        .fill(Theme.terracotta)
+                                        .frame(width: 8, height: 8)
+                                        .offset(x: 3, y: -3)
+                                }
+                            }
+                    }
+                    .accessibilityLabel("Low yarn reminders")
+                    Button {
                         showBackup = true
                     } label: {
                         Image(systemName: "externaldrive")
@@ -154,6 +170,9 @@ struct StashHomeView: View {
             }
             .sheet(isPresented: $showBackup) {
                 BackupView(store: store)
+            }
+            .sheet(isPresented: $showLowStock) {
+                LowStockView(store: store)
             }
         }
         .preferredColorScheme(.light)

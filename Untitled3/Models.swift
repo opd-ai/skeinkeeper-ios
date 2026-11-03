@@ -265,6 +265,13 @@ struct YarnEntry: Identifiable, Codable, Equatable {
     var notes: String = ""
     var isLeftover: Bool = false
     var dateAdded: Date = Date()
+    /// Low-yarn reminder threshold as a percentage of a full skein.
+    /// nil means "use the app-wide default from Settings".
+    var lowThresholdPct: Double?
+    /// Reminder bookkeeping for the current low episode. Optional so older
+    /// stash files (without these keys) still decode.
+    var lowReminderFired: Bool?
+    var lowReminderDismissed: Bool?
 
     var displayWeight: String {
         weight == .custom
