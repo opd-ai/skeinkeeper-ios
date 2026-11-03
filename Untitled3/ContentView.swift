@@ -9,23 +9,33 @@ import SwiftUI
 
 struct ContentView: View {
     @StateObject private var store = StashStore()
+    @State private var selectedTab = 0
 
     var body: some View {
-        TabView {
+        TabView(selection: $selectedTab) {
             StashHomeView(store: store)
                 .tabItem {
                     Label("Stash", systemImage: "tortoise.fill")
                 }
+                .tag(0)
             ProjectsView(store: store)
                 .tabItem {
                     Label("Projects", systemImage: "checklist")
                 }
+                .tag(1)
             WishlistView(store: store)
                 .tabItem {
                     Label("Wishlist", systemImage: "bag")
                 }
+                .tag(2)
         }
         .tint(Theme.teal)
+        .onOpenURL { url in
+            // The Home Screen widget deep-links to the Stash tab.
+            if url.scheme == "skeinkeeper", url.host == "stash" {
+                selectedTab = 0
+            }
+        }
     }
 }
 

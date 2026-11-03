@@ -5,6 +5,7 @@
 
 import SwiftUI
 import UIKit
+import WidgetKit
 
 @MainActor
 final class StashStore: ObservableObject {
@@ -34,6 +35,7 @@ final class StashStore: ObservableObject {
         load()
         loadProjects()
         loadWishlist()
+        writeWidgetMirror()
     }
 
     // MARK: Persistence
@@ -54,6 +56,8 @@ final class StashStore: ObservableObject {
         if let data = try? encoder.encode(entries) {
             try? data.write(to: stashURL, options: .atomic)
         }
+        writeWidgetMirror()
+        WidgetCenter.shared.reloadAllTimelines()
     }
 
     // MARK: Projects persistence
@@ -523,6 +527,55 @@ final class StashStore: ObservableObject {
         let renderer = UIGraphicsImageRenderer(size: newSize)
         return renderer.image { _ in
             image.draw(in: CGRect(origin: .zero, size: newSize))
+        }
+    }
+
+    // MARK: Widget mirror
+
+    /// The snapshot the Home Screen widget shows. Grams and meters follow the
+    /// same summary maths as the Stash home header line.
+    struct WidgetStashSummary: Codable {
+        var entryCount: Int = 0
+        var grams: Double = 0
+        var meters: Double = 0
+        /// Hex colors of the three most recently added entries.
+        var swatches: [String] = []
+        var updatedAt: Date = Date()
+    }
+
+    var widgetSummary: WidgetStashSummary {
+        let grams = entries
+            .filter { $0.unit.family == .weight }
+            .reduce(0.0) { $0 + $1.amount * $1.unit.factorToBase }
+        let meters = entries
+            .filter { $0.unit.family == .length }
+            .reduce(0.0) { $0 + $1.amount * $1.unit.factorToBase }
+        let swatches = entries
+            .sorted { $0.dateAdded > $1.dateAdded }
+            .prefix(3)
+            .compactMap { YarnColorPreset.preset(named: $0.colorName)?.hex }
+        return WidgetStashSummary(
+            entryCount: entries.count,
+            grams: grams,
+            meters: meters,
+            swatches: swatches,
+            updatedAt: Date()
+        )
+    }
+
+    private var sharedContainerURL: URL? {
+        FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: "group.com.organizationName.Untitled3.shared")
+    }
+
+    /// Writes the current summary into the App Group container so the widget
+    /// extension (a separate process) can read it.
+    private func writeWidgetMirror() {
+        guard let container = sharedContainerURL else { return }
+        let url = container.appendingPathComponent("stash-summary.json")
+        let encoder = JSONEncoder()
+        encoder.dateEncodingStrategy = .iso8601
+        if let data = try? encoder.encode(widgetSummary) {
+            try? data.write(to: url, options: .atomic)
         }
     }
 }
