@@ -608,13 +608,38 @@ final class StashStore: ObservableObject {
 
     // MARK: Usage history
 
-    /// Finished projects, newest first.
+    /// Finished projects that aren't archived, newest first.
     var finishedProjects: [Project] {
         projects
-            .filter { $0.isFinished }
+            .filter { $0.isFinished && !$0.isArchived }
             .sorted {
                 ($0.finishedDate ?? $0.dateCreated) > ($1.finishedDate ?? $1.dateCreated)
             }
+    }
+
+    /// Archived finished projects, newest first. Hidden from the Projects
+    /// list, WIP dashboard and finished gallery totals until restored.
+    var archivedProjects: [Project] {
+        projects
+            .filter { $0.isFinished && $0.isArchived }
+            .sorted {
+                ($0.finishedDate ?? $0.dateCreated) > ($1.finishedDate ?? $1.dateCreated)
+            }
+    }
+
+    /// Archives a finished project: it disappears from the Projects list,
+    /// WIP dashboard and finished gallery totals until restored.
+    func archiveProject(_ project: Project) {
+        guard var updated = self.project(id: project.id) else { return }
+        updated.isArchived = true
+        updateProject(updated)
+    }
+
+    /// Restores an archived project back to the finished list.
+    func restoreProject(_ project: Project) {
+        guard var updated = self.project(id: project.id) else { return }
+        updated.isArchived = false
+        updateProject(updated)
     }
 
     /// Lifetime yarn used by finished projects, in grams. Amounts recorded in

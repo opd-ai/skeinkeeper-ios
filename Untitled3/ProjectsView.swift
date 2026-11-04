@@ -11,12 +11,18 @@ struct ProjectsView: View {
     @State private var showAdd = false
 
     private var activeProjects: [Project] {
-        store.projects.filter { !$0.isFinished }
+        store.projects.filter { !$0.isFinished && !$0.isArchived }
     }
 
     private var finishedProjects: [Project] {
-        store.projects.filter { $0.isFinished }
+        store.projects.filter { $0.isFinished && !$0.isArchived }
     }
+
+    private var archivedProjects: [Project] {
+        store.archivedProjects
+    }
+
+    @State private var showArchived = false
 
     var body: some View {
         NavigationStack {
@@ -33,6 +39,7 @@ struct ProjectsView: View {
                         if !finishedProjects.isEmpty {
                             projectSection(title: "Finished", projects: finishedProjects)
                         }
+                        archivedSection
                     }
                 }
                 .padding(.horizontal, 16)
@@ -132,6 +139,55 @@ struct ProjectsView: View {
                         ProjectRowView(project: project, store: store)
                     }
                     .buttonStyle(.plain)
+                }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var archivedSection: some View {
+        if !archivedProjects.isEmpty {
+            VStack(alignment: .leading, spacing: 10) {
+                Toggle(isOn: $showArchived.animation(.snappy)) {
+                    HStack(spacing: 8) {
+                        Image(systemName: "archivebox")
+                            .foregroundStyle(Theme.teal)
+                        Text("Archived (\(archivedProjects.count))")
+                            .font(.headline)
+                            .foregroundStyle(Theme.ink)
+                    }
+                }
+                .padding(14)
+                .background(RoundedRectangle(cornerRadius: 16).fill(Theme.card))
+                .shadow(color: .black.opacity(0.05), radius: 5, y: 2)
+
+                if showArchived {
+                    Text("Archived projects stay out of your Projects list, WIP dashboard and finished gallery totals until you restore them.")
+                        .font(.caption2)
+                        .foregroundStyle(Theme.muted)
+                    VStack(spacing: 10) {
+                        ForEach(archivedProjects) { project in
+                            HStack(spacing: 10) {
+                                NavigationLink {
+                                    ProjectDetailView(projectID: project.id, store: store)
+                                } label: {
+                                    ProjectRowView(project: project, store: store)
+                                }
+                                .buttonStyle(.plain)
+
+                                Button {
+                                    store.restoreProject(project)
+                                } label: {
+                                    Image(systemName: "tray.and.arrow.up")
+                                        .font(.subheadline.weight(.semibold))
+                                        .frame(width: 38, height: 38)
+                                        .background(Circle().fill(Theme.tealSoft))
+                                        .foregroundStyle(Theme.teal)
+                                }
+                                .accessibilityLabel("Restore \(project.name.isEmpty ? "project" : project.name)")
+                            }
+                        }
+                    }
                 }
             }
         }

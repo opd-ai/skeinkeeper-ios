@@ -190,6 +190,10 @@ struct Project: Identifiable, Codable, Equatable {
     var giftFlag: Bool?
     var giftRecipient: String?
     var giftOccasion: String?
+    /// Whether the project is archived (hidden from the Projects list,
+    /// WIP dashboard and finished gallery until restored). Optional so
+    /// older saved projects still decode.
+    var archiveFlag: Bool?
     /// How many reserved yarns kept a remainder that stayed behind as a
     /// leftover when this project was finished. nil for projects finished
     /// before leftovers were tracked.
@@ -288,6 +292,12 @@ extension Project {
     var isGift: Bool {
         get { giftFlag ?? false }
         set { giftFlag = newValue }
+    }
+
+    /// Whether this project is archived; backed by the decode-safe optional flag.
+    var isArchived: Bool {
+        get { archiveFlag ?? false }
+        set { archiveFlag = newValue }
     }
 
     /// "Mum — birthday" style caption for a gift project; falls back

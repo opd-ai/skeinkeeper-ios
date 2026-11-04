@@ -93,6 +93,13 @@ struct ProjectDetailView: View {
                             Label("Knit it again", systemImage: "arrow.clockwise")
                         }
                     }
+                    if project.isFinished, !project.isArchived {
+                        Button {
+                            store.archiveProject(project)
+                        } label: {
+                            Label("Archive", systemImage: "archivebox")
+                        }
+                    }
                     Button(role: .destructive) {
                         showDeleteConfirm = true
                     } label: {
