@@ -129,6 +129,13 @@ struct StashHomeView: View {
                     }
                     .accessibilityLabel("Stash diving")
                     NavigationLink {
+                        CompareYarnsView(store: store)
+                    } label: {
+                        Image(systemName: "rectangle.split.2x1")
+                            .foregroundStyle(Theme.teal)
+                    }
+                    .accessibilityLabel("Compare yarns")
+                    NavigationLink {
                         InsightsView(store: store)
                     } label: {
                         Image(systemName: "chart.pie")
