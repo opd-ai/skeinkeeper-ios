@@ -10,11 +10,17 @@ import SwiftUI
 @main
 struct Untitled3App: App {
     @StateObject private var lock = AppLockController()
+    @StateObject private var store = StashStore()
     @Environment(\.scenePhase) private var scenePhase
+
+    /// The onboarding runs only once: the sample-or-empty choice is applied
+    /// the first time the app opens and never offered again.
+    @AppStorage("hasCompletedOnboarding") private var hasCompletedOnboarding = false
+    @State private var showOnboarding = false
 
     var body: some Scene {
         WindowGroup {
-            ContentView()
+            ContentView(store: store)
                 .environmentObject(lock)
                 .overlay {
                     if lock.isLocked {
@@ -27,6 +33,16 @@ struct Untitled3App: App {
                     // Lock whenever the app leaves the foreground.
                     if phase == .background {
                         lock.lockIfEnabled()
+                    }
+                }
+                .fullScreenCover(isPresented: $showOnboarding) {
+                    OnboardingFlowView(store: store) {
+                        hasCompletedOnboarding = true
+                    }
+                }
+                .onAppear {
+                    if !hasCompletedOnboarding {
+                        showOnboarding = true
                     }
                 }
         }

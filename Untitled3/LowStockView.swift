@@ -30,6 +30,7 @@ struct LowStockView: View {
 
                     settingsCard
                     privacyCard
+                    sampleCard
                 }
                 .padding(.horizontal, 16)
                 .padding(.top, 8)
@@ -210,6 +211,46 @@ struct LowStockView: View {
             Text("Each skein can also set its own threshold in the yarn editor. Reminders fire once per skein until it is refilled, and thresholds are estimates — Skeinkeeper doesn't measure your yarn.")
                 .font(.caption)
                 .foregroundStyle(Theme.muted)
+        }
+        .padding(16)
+        .background(RoundedRectangle(cornerRadius: 20).fill(Theme.card))
+        .shadow(color: .black.opacity(0.05), radius: 5, y: 2)
+    }
+private var sampleCard: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Sample data")
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(Theme.ink)
+
+            if store.hasSampleData {
+                Text("Your stash includes the onboarding sample skeins and projects. They are real entries you can edit or delete individually — or clear them all at once.")
+                    .font(.caption)
+                    .foregroundStyle(Theme.muted)
+                Button {
+                    withAnimation(.snappy) { store.removeSampleData() }
+                } label: {
+                    Label("Remove sample data", systemImage: "trash")
+                        .font(.subheadline.weight(.semibold))
+                        .padding(.horizontal, 16)
+                        .padding(.vertical, 9)
+                        .background(Capsule().strokeBorder(Theme.terracotta, lineWidth: 1.5))
+                        .foregroundStyle(Theme.terracotta)
+                }
+            } else {
+                Text("Want to look around first? Load a ready-made stash of ten skeins and two projects to explore Skeinkeeper with.")
+                    .font(.caption)
+                    .foregroundStyle(Theme.muted)
+                Button {
+                    withAnimation(.snappy) { store.loadSampleData() }
+                } label: {
+                    Label("Load sample stash", systemImage: "wand.and.stars")
+                        .font(.subheadline.weight(.semibold))
+                        .padding(.horizontal, 16)
+                        .padding(.vertical, 9)
+                        .background(Capsule().fill(Theme.teal))
+                        .foregroundStyle(.white)
+                }
+            }
         }
         .padding(16)
         .background(RoundedRectangle(cornerRadius: 20).fill(Theme.card))

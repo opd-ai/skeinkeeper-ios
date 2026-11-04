@@ -198,6 +198,9 @@ struct Project: Identifiable, Codable, Equatable {
     /// leftover when this project was finished. nil for projects finished
     /// before leftovers were tracked.
     var leftoversCreated: Int?
+    /// Whether this project came from the onboarding sample stash. Optional
+    /// so older saved projects still decode.
+    var sampleFlag: Bool?
 }
 
 extension Project {
@@ -292,6 +295,12 @@ extension Project {
     var isGift: Bool {
         get { giftFlag ?? false }
         set { giftFlag = newValue }
+    }
+
+    /// Whether this project is sample data; backed by the decode-safe optional flag.
+    var isSample: Bool {
+        get { sampleFlag ?? false }
+        set { sampleFlag = newValue }
     }
 
     /// Whether this project is archived; backed by the decode-safe optional flag.
@@ -441,11 +450,20 @@ struct YarnEntry: Identifiable, Codable, Equatable {
     /// Whether this skein is a favorite. Optional so older stash files
     /// (without this key) still decode.
     var favoriteFlag: Bool?
+    /// Whether this entry came from the onboarding sample stash. Optional
+    /// so older stash files (without this key) still decode.
+    var sampleFlag: Bool?
 
     /// Whether this skein is a favorite; backed by the decode-safe optional flag.
     var isFavorite: Bool {
         get { favoriteFlag ?? false }
         set { favoriteFlag = newValue }
+    }
+
+    /// Whether this entry is sample data; backed by the decode-safe optional flag.
+    var isSample: Bool {
+        get { sampleFlag ?? false }
+        set { sampleFlag = newValue }
     }
 
     var displayWeight: String {

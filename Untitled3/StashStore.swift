@@ -1045,6 +1045,107 @@ final class StashStore: ObservableObject {
         return CSVImportSummary(imported: imported, merged: merged, skipped: skipped)
     }
 
+    // MARK: Sample data (onboarding demo)
+
+    /// Whether sample entries or projects from the onboarding demo are present.
+    var hasSampleData: Bool {
+        entries.contains { $0.isSample } || projects.contains { $0.isSample }
+    }
+
+    /// Loads the onboarding demo: ten realistic skeins and two projects —
+    /// one active WIP with yarn reserved, one finished with recorded yarn
+    /// use. Every item is marked as sample data so it can be removed in
+    /// one go from Settings at any time.
+    func loadSampleData() {
+        guard !hasSampleData else { return }
+
+        var meadow = YarnEntry(name: "Meadow Sock", weight: .fingering, fiber: "75% merino, 25% nylon", colorName: "Teal", amount: 100)
+        meadow.dyeLot = "A7"
+        meadow.pricePaid = 12.50
+        meadow.currencySymbol = "$"
+
+        var harvest = YarnEntry(name: "Harvest DK", weight: .dk, fiber: "100% superwash merino", colorName: "Mustard", amount: 150)
+        harvest.pricePaid = 13
+        harvest.currencySymbol = "$"
+
+        var alpaca = YarnEntry(name: "Alpaca Cloud", weight: .worsted, fiber: "100% baby alpaca", colorName: "Cream", amount: 100)
+        alpaca.location = "Box 2 — closet shelf"
+
+        var seaside = YarnEntry(name: "Seaside Cotton", weight: .dk, fiber: "100% organic cotton", colorName: "Sky", amount: 88)
+        seaside.pricePaid = 9
+        seaside.currencySymbol = "$"
+
+        var rustic = YarnEntry(name: "Rustic Aran", weight: .aran, fiber: "100% undyed Corriedale", colorName: "Sand", amount: 100)
+
+        var ember = YarnEntry(name: "Ember", weight: .bulky, fiber: "100% wool", colorName: "Rust", amount: 42)
+        ember.isLeftover = true
+
+        var nordic = YarnEntry(name: "Nordic Lace", weight: .lace, fiber: "70% alpaca, 30% silk", colorName: "Lilac", amount: 50)
+
+        var midnight = YarnEntry(name: "Midnight Tweed", weight: .worsted, fiber: "85% wool, 15% nylon", colorName: "Navy", amount: 100)
+        midnight.dyeLot = "B2"
+
+        var sage = YarnEntry(name: "Sage Fingering", weight: .fingering, fiber: "100% merino", colorName: "Sage", amount: 100)
+        sage.pricePaid = 11
+        sage.currencySymbol = "$"
+
+        var plum = YarnEntry(name: "Plum DK", weight: .dk, fiber: "80% merino, 20% cashmere", colorName: "Plum", amount: 65)
+        plum.location = "Basket by the sofa"
+        plum.pricePaid = 14.50
+        plum.currencySymbol = "$"
+
+        let samples = [meadow, harvest, alpaca, seaside, rustic, ember, nordic, midnight, sage, plum]
+            .map { entry -> YarnEntry in
+                var e = entry
+                e.isSample = true
+                return e
+            }
+        entries = samples + entries
+
+        // An active WIP holding two of the sample skeins, due soon —
+        // exercises reservations, progress, needle size and deadlines.
+        var socks = Project()
+        socks.name = "Fjord socks"
+        socks.craft = .knit
+        socks.targetAmount = 350
+        socks.targetUnit = .meters
+        socks.needleSize = "2.5 mm"
+        socks.progressPercent = 25
+        socks.castOnDate = Calendar.current.date(byAdding: .day, value: -12, to: Date())
+        socks.deadline = Calendar.current.date(byAdding: .day, value: 18, to: Date())
+        socks.reservations = [
+            Reservation(entryID: meadow.id, amount: 60, unit: .grams),
+            Reservation(entryID: sage.id, amount: 40, unit: .grams)
+        ]
+        socks.isSample = true
+
+        // A finished project worked through the normal finishing pipeline,
+        // so the demo has real usage history: Midnight Tweed drops to a
+        // leftover and the used yarn is recorded.
+        var mittens = Project()
+        mittens.name = "Hearthside mittens"
+        mittens.craft = .knit
+        mittens.targetAmount = 200
+        mittens.targetUnit = .meters
+        mittens.needleSize = "4 mm"
+        mittens.notes = "Finished with the Midnight Tweed — about one skein."
+        mittens.castOnDate = Calendar.current.date(byAdding: .day, value: -40, to: Date())
+        mittens.reservations = [Reservation(entryID: midnight.id, amount: 70, unit: .grams)]
+        mittens.isSample = true
+
+        projects = [socks, mittens] + projects
+        finishProject(mittens, usedAmounts: [:])
+    }
+
+    /// Removes every sample entry and project added by the onboarding demo.
+    func removeSampleData() {
+        guard hasSampleData else { return }
+        entries.removeAll { $0.isSample }
+        projects.removeAll { $0.isSample }
+        save()
+        saveProjects()
+    }
+
     // MARK: Helpers
 
     private static func scaledImage(_ image: UIImage, maxDimension: CGFloat) -> UIImage {
