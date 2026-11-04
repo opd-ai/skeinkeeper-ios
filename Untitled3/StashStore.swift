@@ -503,6 +503,38 @@ final class StashStore: ObservableObject {
         updateProject(updated)
     }
 
+    /// "Knit it again": duplicates a finished project as a fresh, unfinished
+    /// one. Craft, target amount and unit, needle size, pattern link, notes and
+    /// the striping plan carry over; the finished flag, finish date, deadline,
+    /// progress, reservations and consumed records reset, the name gains a
+    /// "take two" suffix, and photos are duplicated on disk so each project
+    /// owns its own copies. Returns the new project.
+    @discardableResult
+    func knitAgain(_ project: Project) -> Project {
+        var copy = project
+        copy.id = UUID()
+        copy.name = Self.name(forRemakeOf: project.name)
+        copy.dateCreated = Date()
+        copy.isFinished = false
+        copy.finishedDate = nil
+        copy.deadline = nil
+        copy.progressPercent = nil
+        copy.reservations = []
+        copy.consumed = nil
+        copy.photoFiles = project.photoFiles.map { files in
+            files.compactMap { duplicatePhotoFile($0) }
+        }
+        addProject(copy)
+        return copy
+    }
+
+    /// The name for a remade project: the original with a "take two" suffix.
+    static func name(forRemakeOf name: String) -> String {
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return "" }
+        return trimmed + " — take two"
+    }
+
     // MARK: Striping plan
 
     /// Approximate meters still free in an entry, converting weight

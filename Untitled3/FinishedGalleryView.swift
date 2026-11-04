@@ -9,6 +9,7 @@ import SwiftUI
 
 struct FinishedGalleryView: View {
     @ObservedObject var store: StashStore
+    @State private var remakeProjectID: UUID?
 
     private var finished: [Project] { store.finishedProjects }
 
@@ -35,6 +36,13 @@ struct FinishedGalleryView: View {
                                 FinishedCard(project: project, store: store)
                             }
                             .buttonStyle(.plain)
+                            .contextMenu {
+                                Button {
+                                    remakeProjectID = store.knitAgain(project).id
+                                } label: {
+                                    Label("Knit it again", systemImage: "arrow.clockwise")
+                                }
+                            }
                         }
                     }
                     footnote
@@ -47,6 +55,9 @@ struct FinishedGalleryView: View {
         .background(Theme.cream.ignoresSafeArea())
         .preferredColorScheme(.light)
         .tint(Theme.teal)
+        .navigationDestination(item: $remakeProjectID) { id in
+            ProjectDetailView(projectID: id, store: store)
+        }
     }
 
     // MARK: Sections

@@ -14,6 +14,7 @@ struct ProjectDetailView: View {
     @State private var showFinish = false
     @State private var showEdit = false
     @State private var showDeleteConfirm = false
+    @State private var remakeProjectID: UUID?
 
     private var project: Project? {
         store.projects.first { $0.id == projectID }
@@ -85,6 +86,13 @@ struct ProjectDetailView: View {
                     } label: {
                         Label("Edit", systemImage: "pencil")
                     }
+                    if project.isFinished {
+                        Button {
+                            remakeProjectID = store.knitAgain(project).id
+                        } label: {
+                            Label("Knit it again", systemImage: "arrow.clockwise")
+                        }
+                    }
                     Button(role: .destructive) {
                         showDeleteConfirm = true
                     } label: {
@@ -98,6 +106,9 @@ struct ProjectDetailView: View {
         }
         .preferredColorScheme(.light)
         .tint(Theme.teal)
+        .navigationDestination(item: $remakeProjectID) { id in
+            ProjectDetailView(projectID: id, store: store)
+        }
     }
 
     // MARK: Sections
