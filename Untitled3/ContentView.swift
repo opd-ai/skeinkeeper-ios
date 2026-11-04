@@ -36,9 +36,14 @@ struct ContentView: View {
         }
         .tint(Theme.teal)
         .onOpenURL { url in
-            // The Home Screen widget deep-links to the Stash tab.
-            if url.scheme == "skeinkeeper", url.host == "stash" {
-                selectedTab = 0
+            // The Home Screen widgets deep-link to the Stash or Projects tab.
+            if url.scheme == "skeinkeeper" {
+                if url.host == "stash" {
+                    selectedTab = 0
+                }
+                if url.host == "projects" {
+                    selectedTab = 1
+                }
             }
         }
     }

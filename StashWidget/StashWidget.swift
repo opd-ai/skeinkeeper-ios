@@ -8,6 +8,17 @@ import SwiftUI
 
 // MARK: - Shared summary (read from the App Group container)
 
+/// The next-deadline snapshot the app writes into the shared App Group
+/// container: the active project nearest its deadline.
+struct NextDeadlineSummary: Codable {
+    var name: String = ""
+    var craft: String = ""
+    var deadline: Date?
+    var castOnDate: Date?
+    /// Progress as a 0...1 fraction.
+    var progress: Double = 0
+}
+
 /// Mirrors the summary file the app writes into the shared App Group
 /// container after every stash change.
 struct StashSummary: Codable {
@@ -15,6 +26,7 @@ struct StashSummary: Codable {
     var grams: Double = 0
     var meters: Double = 0
     var swatches: [String] = []
+    var nextDeadline: NextDeadlineSummary?
     var updatedAt: Date = Date()
 }
 
@@ -51,6 +63,7 @@ private enum WidgetTheme {
 }
 
 private let stashDeepLink = URL(string: "skeinkeeper://stash")!
+private let projectsDeepLink = URL(string: "skeinkeeper://projects")!
 
 // MARK: - Timeline
 
@@ -159,7 +172,169 @@ struct StashWidgetEntryView: View {
     }
 }
 
+// MARK: - Next-deadline timeline
+
+struct NextDeadlineEntry: TimelineEntry {
+    let date: Date
+    let summary: StashSummary
+}
+
+struct NextDeadlineProvider: TimelineProvider {
+    func placeholder(in context: Context) -> NextDeadlineEntry {
+        NextDeadlineEntry(date: Date(), summary: Self.sampleSummary)
+    }
+
+    func getSnapshot(in context: Context, completion: @escaping (NextDeadlineEntry) -> Void) {
+        completion(
+            NextDeadlineEntry(
+                date: Date(),
+                summary: context.isPreview ? Self.sampleSummary : loadSummary()
+            )
+        )
+    }
+
+    func getTimeline(in context: Context, completion: @escaping (Timeline<NextDeadlineEntry>) -> Void) {
+        let entry = NextDeadlineEntry(date: Date(), summary: loadSummary())
+        // Safety net refresh so the days-remaining count stays honest even
+        // when the app hasn't been opened; project changes also ask for a
+        // reload directly.
+        let next = Calendar.current.date(byAdding: .minute, value: 30, to: Date())
+            ?? Date().addingTimeInterval(1800)
+        completion(Timeline(entries: [entry], policy: .after(next)))
+    }
+
+    private static var sampleSummary: StashSummary {
+        var summary = StashSummary()
+        var next = NextDeadlineSummary()
+        next.name = "Mum's birthday socks"
+        next.craft = "Knit"
+        next.deadline = Calendar.current.date(byAdding: .day, value: 12, to: Date())
+        next.castOnDate = Calendar.current.date(byAdding: .day, value: -9, to: Date())
+        next.progress = 0.45
+        summary.nextDeadline = next
+        return summary
+    }
+}
+
+// MARK: - Next-deadline view
+
+struct NextDeadlineEntryView: View {
+    var entry: NextDeadlineProvider.Entry
+
+    private var next: NextDeadlineSummary? { entry.summary.nextDeadline }
+
+    /// Days from today to the deadline: negative when overdue, 0 for today.
+    private var daysRemaining: Int? {
+        guard let deadline = next?.deadline else { return nil }
+        let calendar = Calendar.current
+        return calendar.dateComponents(
+            [.day],
+            from: calendar.startOfDay(for: Date()),
+            to: calendar.startOfDay(for: deadline)
+        ).day
+    }
+
+    /// 'Casted on 12 days ago' — matches the wording in the app.
+    private var castOnCaption: String? {
+        guard let castOn = next?.castOnDate else { return nil }
+        let calendar = Calendar.current
+        let days = calendar.dateComponents(
+            [.day],
+            from: calendar.startOfDay(for: castOn),
+            to: calendar.startOfDay(for: Date())
+        ).day ?? 0
+        guard days >= 0 else { return nil }
+        if days == 0 { return "Casted on today" }
+        return "Casted on \(days) \(days == 1 ? "day" : "days") ago"
+    }
+
+    private func daysText(_ days: Int) -> String {
+        if days < 0 {
+            let overdue = abs(days)
+            return "\(overdue) \(overdue == 1 ? "day" : "days") overdue"
+        }
+        if days == 0 { return "Due today" }
+        return days == 1 ? "1 day left" : "\(days) days left"
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 5) {
+                Image(systemName: "clock")
+                    .font(.system(size: 11, weight: .bold))
+                    .foregroundStyle(WidgetTheme.terracotta)
+                Text("Next deadline")
+                    .font(.caption2.weight(.bold))
+                    .foregroundStyle(WidgetTheme.teal)
+                Spacer(minLength: 0)
+            }
+
+            if let next {
+                Text(next.name)
+                    .font(.system(.title3, design: .serif).weight(.bold))
+                    .foregroundStyle(WidgetTheme.ink)
+                    .lineLimit(2)
+                    .minimumScaleFactor(0.7)
+                    .multilineTextAlignment(.leading)
+
+                if let days = daysRemaining {
+                    Text(daysText(days))
+                        .font(.subheadline.weight(.bold))
+                        .foregroundStyle(days < 0 ? WidgetTheme.terracotta : WidgetTheme.teal)
+                }
+
+                ZStack(alignment: .leading) {
+                    Capsule()
+                        .fill(WidgetTheme.muted.opacity(0.18))
+                    GeometryReader { geo in
+                        Capsule()
+                            .fill(WidgetTheme.teal)
+                            .frame(width: geo.size.width * min(1, max(0, next.progress)))
+                    }
+                }
+                .frame(height: 4)
+
+                Spacer(minLength: 0)
+
+                if let caption = castOnCaption {
+                    Text(caption)
+                        .font(.caption2)
+                        .foregroundStyle(WidgetTheme.muted)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
+                }
+            } else {
+                Spacer(minLength: 0)
+                Text("No deadlines set")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(WidgetTheme.muted)
+                Text("Add a deadline to a project to see it here")
+                    .font(.caption2)
+                    .foregroundStyle(WidgetTheme.muted)
+                Spacer(minLength: 0)
+            }
+        }
+        .padding(14)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .background(WidgetTheme.cream)
+        .widgetURL(projectsDeepLink)
+    }
+}
+
 // MARK: - Configuration
+
+struct NextDeadlineWidget: Widget {
+    let kind: String = "com.organizationName.Untitled3.nextdeadline.widget"
+
+    var body: some WidgetConfiguration {
+        StaticConfiguration(kind: kind, provider: NextDeadlineProvider()) { entry in
+            NextDeadlineEntryView(entry: entry)
+        }
+        .configurationDisplayName("Next deadline")
+        .description("The active project nearest its deadline: days remaining, progress and when it was cast on. Tap to open the Projects tab.")
+        .supportedFamilies([.systemSmall, .systemMedium])
+    }
+}
 
 struct StashWidgetWidget: Widget {
     let kind: String = "com.organizationName.Untitled3.stashwidget.widget"
@@ -178,5 +353,6 @@ struct StashWidgetWidget: Widget {
 struct StashWidgetBundle: WidgetBundle {
     var body: some Widget {
         StashWidgetWidget()
+        NextDeadlineWidget()
     }
 }

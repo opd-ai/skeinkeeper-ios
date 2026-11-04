@@ -138,6 +138,10 @@ final class StashStore: ObservableObject {
         // Every project change (add, edit, finish, delete, restore) rebuilds
         // the scheduled deadline notifications from scratch.
         syncDeadlineReminders()
+        // Keep the Home Screen widgets current with project changes too,
+        // since the next-deadline widget mirrors this data.
+        writeWidgetMirror()
+        WidgetCenter.shared.reloadAllTimelines()
     }
 
     // MARK: Wishlist persistence
@@ -977,6 +981,18 @@ final class StashStore: ObservableObject {
 
     // MARK: Widget mirror
 
+    /// The next-deadline snapshot the second Home Screen widget shows: the
+    /// active project nearest its deadline. Days remaining are derived by the
+    /// widget from the deadline date so they stay honest between app launches.
+    struct WidgetNextDeadline: Codable {
+        var name: String = ""
+        var craft: String = ""
+        var deadline: Date?
+        var castOnDate: Date?
+        /// Progress as a 0...1 fraction; 0 when none recorded.
+        var progress: Double = 0
+    }
+
     /// The snapshot the Home Screen widget shows. Grams and meters follow the
     /// same summary maths as the Stash home header line.
     struct WidgetStashSummary: Codable {
@@ -985,6 +1001,8 @@ final class StashStore: ObservableObject {
         var meters: Double = 0
         /// Hex colors of the three most recently added entries.
         var swatches: [String] = []
+        /// The active project nearest its deadline, nil when none has one.
+        var nextDeadline: WidgetNextDeadline?
         var updatedAt: Date = Date()
     }
 
@@ -999,11 +1017,28 @@ final class StashStore: ObservableObject {
             .sorted { $0.dateAdded > $1.dateAdded }
             .prefix(3)
             .compactMap { YarnColorPreset.preset(named: $0.colorName)?.hex }
+        // The active project nearest its deadline: unfinished projects with a
+        // deadline, earliest deadline first (overdue ones first, being the
+        // most urgent). Progress maps 0-100 percent onto a 0...1 fraction.
+        let nextDeadline = projects
+            .filter { !$0.isFinished }
+            .compactMap { project -> WidgetNextDeadline? in
+                guard let deadline = project.deadline else { return nil }
+                return WidgetNextDeadline(
+                    name: project.name.isEmpty ? "Untitled project" : project.name,
+                    craft: project.craft.rawValue,
+                    deadline: deadline,
+                    castOnDate: project.castOnDate,
+                    progress: min(1, max(0, (project.progressPercent ?? 0) / 100))
+                )
+            }
+            .min { ($0.deadline ?? .distantFuture) < ($1.deadline ?? .distantFuture) }
         return WidgetStashSummary(
             entryCount: entries.count,
             grams: grams,
             meters: meters,
             swatches: swatches,
+            nextDeadline: nextDeadline,
             updatedAt: Date()
         )
     }
