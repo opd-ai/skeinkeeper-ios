@@ -14,6 +14,7 @@ struct StashHomeView: View {
     @State private var filterFamily: String?
     @State private var filterLot: String?
     @State private var filterCollection: String?
+    @State private var filterLocation: String?
     @State private var showAmountFilter = false
     @State private var minAmountText = ""
     @State private var minUnit: AmountUnit = .grams
@@ -43,9 +44,20 @@ struct StashHomeView: View {
             .compactMap { seen.insert($0.lowercased()).inserted ? $0 : nil }
     }
 
+    private var locationOptions: [String] {
+        var seen: Set<String> = []
+        return store.entries
+            .compactMap { entry in
+                guard let location = entry.location, !location.isEmpty else { return nil }
+                return location
+            }
+            .sorted()
+            .compactMap { seen.insert($0.lowercased()).inserted ? $0 : nil }
+    }
+
     private var hasActiveFilters: Bool {
         filterWeight != nil || filterFiber != nil || filterFamily != nil || filterLot != nil
-            || filterCollection != nil
+            || filterCollection != nil || filterLocation != nil
             || (showAmountFilter && !(minAmountText.isEmpty || Double(minAmountText) == 0))
     }
 
@@ -59,6 +71,7 @@ struct StashHomeView: View {
                         || entry.fiber.lowercased().contains(q)
                         || entry.displayWeight.lowercased().contains(q)
                         || entry.notes.lowercased().contains(q)
+                        || (entry.location?.lowercased().contains(q) ?? false)
                     if !hit { return false }
                 }
                 if let weight = filterWeight, entry.weight != weight { return false }
@@ -67,6 +80,8 @@ struct StashHomeView: View {
                 if let lot = filterLot, entry.dyeLot?.lowercased() != lot.lowercased() { return false }
                 if let collection = filterCollection,
                    entry.collectionName?.lowercased() != collection.lowercased() { return false }
+                if let location = filterLocation,
+                   entry.location?.lowercased() != location.lowercased() { return false }
                 if showAmountFilter, let minVal = Double(minAmountText), minVal > 0 {
                     // Compare within the same unit family; entries in the other
                     // family keep their place in the list.
@@ -326,6 +341,20 @@ struct StashHomeView: View {
                         .pickerStyle(.inline)
                     }
 
+                    filterMenu(
+                        title: filterLocation ?? "Location",
+                        icon: "shippingbox",
+                        isActive: filterLocation != nil
+                    ) {
+                        Picker("Location", selection: $filterLocation) {
+                            Text("Any location").tag(String?.none)
+                            ForEach(locationOptions, id: \.self) { location in
+                                Text(location).tag(String?.some(location))
+                            }
+                        }
+                        .pickerStyle(.inline)
+                    }
+
                     Button {
                         withAnimation(.snappy) { showAmountFilter.toggle() }
                     } label: {
@@ -350,6 +379,7 @@ struct StashHomeView: View {
                                 filterFamily = nil
                                 filterLot = nil
                                 filterCollection = nil
+                                filterLocation = nil
                                 showAmountFilter = false
                                 minAmountText = ""
                             }
@@ -556,6 +586,13 @@ struct YarnCardView: View {
                     .font(.caption)
                     .foregroundStyle(Theme.muted)
                     .lineLimit(1)
+
+                if let location = entry.location, !location.isEmpty {
+                    Label(location, systemImage: "shippingbox")
+                        .font(.caption2)
+                        .foregroundStyle(Theme.muted)
+                        .lineLimit(1)
+                }
 
                 if let collection = entry.collectionName, !collection.isEmpty {
                     Label(collection, systemImage: "folder")

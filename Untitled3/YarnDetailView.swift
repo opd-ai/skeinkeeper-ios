@@ -146,6 +146,12 @@ struct YarnDetailView: View {
             Label(Self.addedText(entry.dateAdded), systemImage: "calendar")
                 .font(.caption2)
                 .foregroundStyle(Theme.muted)
+            if let location = entry.location, !location.isEmpty {
+                Label(location, systemImage: "shippingbox")
+                    .font(.caption2)
+                    .foregroundStyle(Theme.muted)
+                    .lineLimit(1)
+            }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
@@ -230,6 +236,10 @@ struct YarnDetailView: View {
             if let lot = entry.dyeLot, !lot.isEmpty {
                 Divider()
                 factRow("Dye lot", value: lot)
+            }
+            if let location = entry.location, !location.isEmpty {
+                Divider()
+                factRow("Location", value: location)
             }
             Divider()
             colorRow(for: entry)

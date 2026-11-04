@@ -24,6 +24,7 @@ struct YarnEditView: View {
     @State private var lowThresholdPct: Double?
     @State private var collectionChoice: String?
     @State private var newCollectionName = ""
+    @State private var location = ""
     @State private var photoFiles: [String] = []
     @State private var removedPhotoFiles: [String] = []
     @State private var pickerItems: [PhotosPickerItem] = []
@@ -118,6 +119,8 @@ struct YarnEditView: View {
 
             TextField("Dye lot (optional, e.g. 2019-07)", text: $dyeLot)
                 .autocorrectionDisabled()
+
+            TextField("Storage location (optional, e.g. Box 2 — closet shelf)", text: $location)
 
             Picker("Collection", selection: $collectionChoice) {
                 Text("No collection").tag(String?.none)
@@ -306,6 +309,7 @@ struct YarnEditView: View {
         lowThresholdPct = entry.lowThresholdPct
         collectionChoice = entry.collectionName
         newCollectionName = ""
+        location = entry.location ?? ""
         photoFiles = entry.photoFiles
         loadedExisting = true
     }
@@ -363,6 +367,8 @@ struct YarnEditView: View {
         entry.collectionName = collectionChoice == Self.newCollectionSentinel
             ? (trimmedNew.isEmpty ? nil : trimmedNew)
             : collectionChoice
+        let trimmedLocation = location.trimmingCharacters(in: .whitespaces)
+        entry.location = trimmedLocation.isEmpty ? nil : trimmedLocation
         entry.photoFiles = photoFiles
 
         if isUnstoredDraft {
