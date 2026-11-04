@@ -125,6 +125,8 @@ struct InsightsView: View {
             VStack(alignment: .leading, spacing: 16) {
                 header
 
+                yearCard
+
                 if !finishedProjects.isEmpty {
                     historyCard
                 }
@@ -403,6 +405,30 @@ struct InsightsView: View {
         Label("All figures are user-entered estimates.", systemImage: "info.circle")
             .font(.footnote)
             .foregroundStyle(Theme.muted)
+    }
+
+    // MARK: Year in stitches
+
+    private var yearCard: some View {
+        NavigationLink {
+            YearInStitchesView(store: store)
+        } label: {
+            card {
+                HStack(spacing: 10) {
+                    Label("Year in stitches", systemImage: "book")
+                        .font(.headline)
+                        .foregroundStyle(Theme.ink)
+                    Spacer(minLength: 0)
+                    Image(systemName: "chevron.right")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(Theme.muted)
+                }
+                Text("Your annual wrap-up: yarn used, favorite weights and colors, and the leftovers you made.")
+                    .font(.caption)
+                    .foregroundStyle(Theme.muted)
+            }
+        }
+        .buttonStyle(.plain)
     }
 
     // MARK: Usage history

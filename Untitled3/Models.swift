@@ -178,6 +178,10 @@ struct Project: Identifiable, Codable, Equatable {
     var stripes: [StripeStop]?
     /// Optional deadline the user set in the edit sheet; nil means no deadline.
     var deadline: Date?
+    /// How many reserved yarns kept a remainder that stayed behind as a
+    /// leftover when this project was finished. nil for projects finished
+    /// before leftovers were tracked.
+    var leftoversCreated: Int?
 }
 
 extension Project {

@@ -467,6 +467,7 @@ final class StashStore: ObservableObject {
         var updated = project
         var updatedEntries = entries
         var consumed: [ConsumedYarn] = []
+        var leftoversCreated = 0
 
         for reservation in project.reservations {
             let used = min(max(usedAmounts[reservation.id] ?? reservation.amount, 0), reservation.amount)
@@ -475,6 +476,7 @@ final class StashStore: ObservableObject {
                 if usedInEntryUnit > 0.001 {
                     if updatedEntries[index].amount - usedInEntryUnit > 0.001 {
                         updatedEntries[index].isLeftover = true
+                        leftoversCreated += 1
                     }
                     updatedEntries[index].amount = max(0, updatedEntries[index].amount - usedInEntryUnit)
                     if let source = entries.first(where: { $0.id == reservation.entryID }) {
@@ -498,6 +500,7 @@ final class StashStore: ObservableObject {
         updated.finishedDate = Date()
         updated.reservations = []
         updated.consumed = consumed.isEmpty ? nil : consumed
+        updated.leftoversCreated = leftoversCreated
         entries = updatedEntries
         save()
         updateProject(updated)
@@ -521,6 +524,7 @@ final class StashStore: ObservableObject {
         copy.progressPercent = nil
         copy.reservations = []
         copy.consumed = nil
+        copy.leftoversCreated = nil
         copy.photoFiles = project.photoFiles.map { files in
             files.compactMap { duplicatePhotoFile($0) }
         }
