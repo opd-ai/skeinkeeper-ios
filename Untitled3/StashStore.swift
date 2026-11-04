@@ -363,6 +363,10 @@ final class StashStore: ObservableObject {
         entry.colorName = item.colorName
         entry.unit = item.targetUnit
         entry.amount = entry.freshSkeinAmount
+        // The expected price carries over so the stash editor starts
+        // prefilled with what the user expects to pay.
+        entry.pricePaid = item.expectedPrice
+        entry.currencySymbol = item.currencySymbol
         return entry
     }
 

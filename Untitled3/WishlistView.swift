@@ -22,6 +22,9 @@ struct WishlistView: View {
                     if store.wishlist.isEmpty {
                         emptyState
                     } else {
+                        if !pricedItems.isEmpty {
+                            budgetCard
+                        }
                         VStack(spacing: 12) {
                             ForEach(store.wishlist.sorted { $0.dateAdded > $1.dateAdded }) { item in
                                 wishlistCard(item)
@@ -104,6 +107,61 @@ struct WishlistView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
+    // MARK: Budget
+
+    /// Wishlist items with an expected price entered.
+    private var pricedItems: [WishlistItem] {
+        store.wishlist.filter { $0.expectedPrice != nil }
+    }
+
+    /// The entered prices summed per currency symbol, so mixed currencies
+    /// never pretend to be one total. Alphabetical by symbol for stability.
+    private var wishlistTotals: [(symbol: String, total: Double)] {
+        let grouped = Dictionary(grouping: pricedItems) { $0.currencySymbol ?? "$" }
+        return grouped
+            .map { (symbol: $0.key, total: $0.value.reduce(0.0) { $0 + ($1.expectedPrice ?? 0) }) }
+            .sorted { $0.symbol < $1.symbol }
+    }
+
+    /// The small expected-cost card: entered prices summed per currency,
+    /// with a note that only priced items are counted.
+    private var budgetCard: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 8) {
+                Image(systemName: "banknote")
+                    .font(.subheadline)
+                    .foregroundStyle(Theme.terracotta)
+                Text("Expected cost")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(Theme.ink)
+                Spacer(minLength: 0)
+                Text(pricedItems.count == 1 ? "1 item priced" : "\(pricedItems.count) items priced")
+                    .font(.caption2)
+                    .foregroundStyle(Theme.muted)
+            }
+
+            ForEach(wishlistTotals, id: \.symbol) { entry in
+                HStack {
+                    Text(entry.symbol)
+                        .font(.caption)
+                        .foregroundStyle(Theme.muted)
+                    Spacer(minLength: 0)
+                    Text(String(format: "%.2f", entry.total))
+                        .font(.headline)
+                        .foregroundStyle(Theme.teal)
+                }
+            }
+
+            Text("The total reflects only the prices you've entered — items without a price aren't counted.")
+                .font(.caption2)
+                .foregroundStyle(Theme.muted)
+        }
+        .padding(14)
+        .background(RoundedRectangle(cornerRadius: 18).fill(Theme.card))
+        .clipShape(RoundedRectangle(cornerRadius: 18))
+        .shadow(color: .black.opacity(0.06), radius: 6, y: 3)
+    }
+
     private var emptyState: some View {
         VStack(spacing: 14) {
             Image(systemName: "bag")
@@ -167,6 +225,11 @@ struct WishlistView: View {
                         }
                     }
                     Spacer(minLength: 0)
+                    if let price = item.formattedPrice {
+                        Text(price)
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(Theme.terracotta)
+                    }
                 }
 
                 if !item.fiber.isEmpty {
@@ -259,6 +322,8 @@ struct WishlistEditView: View {
     @State private var fiber = ""
     @State private var colorPresetName = YarnColorPreset.all[0].name
     @State private var shopURL = ""
+    @State private var priceText = ""
+    @State private var currencySymbol = "$"
     @State private var hasTarget = false
     @State private var targetText = ""
     @State private var targetUnit: AmountUnit = .grams
@@ -380,6 +445,29 @@ struct WishlistEditView: View {
         }
     }
 
+    /// Currency symbols offered with the expected price.
+    private static let currencySymbols = ["$", "€", "£", "¥", "₹", "kr"]
+
+    private var priceSection: some View {
+        Section {
+            HStack(spacing: 8) {
+                TextField("Expected price (optional)", text: $priceText)
+                    .keyboardType(.decimalPad)
+                Spacer(minLength: 8)
+                Picker("Currency", selection: $currencySymbol) {
+                    ForEach(Self.currencySymbols, id: \.self) { symbol in
+                        Text(symbol).tag(symbol)
+                    }
+                }
+                .pickerStyle(.menu)
+            }
+        } header: {
+            Text("Expected price")
+        } footer: {
+            Text("What you expect to pay. The Wishlist's total card sums only the items with a price entered.")
+        }
+    }
+
     private var targetSection: some View {
         Section {
             Toggle(isOn: $hasTarget) {
@@ -424,6 +512,12 @@ struct WishlistEditView: View {
             targetText = YarnEntry.formatAmount(amount)
             targetUnit = item.targetUnit
         }
+        if let price = item.expectedPrice {
+            priceText = String(format: "%.2f", price)
+        } else {
+            priceText = ""
+        }
+        currencySymbol = item.currencySymbol ?? "$"
         loadedExisting = true
     }
 
@@ -437,6 +531,14 @@ struct WishlistEditView: View {
         item.shopURL = shopURL.trimmingCharacters(in: .whitespaces)
         item.targetAmount = targetValue
         item.targetUnit = targetUnit
+        let trimmedPrice = priceText.trimmingCharacters(in: .whitespaces)
+        if let value = Double(trimmedPrice.replacingOccurrences(of: ",", with: ".")), value >= 0 {
+            item.expectedPrice = value
+            item.currencySymbol = currencySymbol
+        } else {
+            item.expectedPrice = nil
+            item.currencySymbol = nil
+        }
 
         if existing == nil {
             store.addWishlistItem(item)

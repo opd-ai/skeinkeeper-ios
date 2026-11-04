@@ -552,6 +552,12 @@ struct WishlistItem: Identifiable, Codable, Equatable {
     var shopURL: String = ""
     var targetAmount: Double?
     var targetUnit: AmountUnit = .grams
+    /// Optional expected price for this item, in the chosen currency symbol;
+    /// nil means no price is recorded. Optional so older wishlist files
+    /// (without this key) still decode.
+    var expectedPrice: Double?
+    /// The currency symbol shown with the expected price (e.g. "$").
+    var currencySymbol: String?
     var dateAdded: Date = Date()
     /// When this wishlist item was last changed on this device; used by the
     /// optional iCloud sync for last-writer-wins merging.
@@ -565,6 +571,12 @@ struct WishlistItem: Identifiable, Codable, Equatable {
 
     var colorPreset: YarnColorPreset? {
         YarnColorPreset.preset(named: colorName)
+    }
+
+    /// Price text, e.g. "$18.50"; nil when no price is recorded.
+    var formattedPrice: String? {
+        guard let expectedPrice else { return nil }
+        return (currencySymbol ?? "$") + String(format: "%.2f", expectedPrice)
     }
 }
 
