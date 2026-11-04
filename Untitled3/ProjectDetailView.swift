@@ -130,6 +130,20 @@ struct ProjectDetailView: View {
                     .padding(.vertical, 3)
                     .background(Capsule().fill(Theme.tealSoft))
                     .foregroundStyle(Theme.teal)
+                if project.isGift {
+                    HStack(spacing: 4) {
+                        Image(systemName: "gift.fill")
+                        if let caption = project.giftCaption {
+                            Text(caption)
+                                .lineLimit(1)
+                        }
+                    }
+                    .font(.caption.weight(.bold))
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 3)
+                    .background(Capsule().fill(Theme.terracottaSoft))
+                    .foregroundStyle(Theme.terracotta)
+                }
             }
 
             if let savedDeadline = project.deadline {

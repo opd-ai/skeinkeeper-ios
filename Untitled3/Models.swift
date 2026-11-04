@@ -184,6 +184,12 @@ struct Project: Identifiable, Codable, Equatable {
     /// Optional date the project was cast on. Set automatically the first
     /// time yarn is reserved, editable in the edit sheet; nil means unknown.
     var castOnDate: Date?
+    /// Gift bookkeeping: whether the project is a gift, plus who it is for
+    /// (e.g. "Mum") and the occasion (e.g. "birthday"). The flag is an
+    /// optional Bool so projects saved before gifts existed still decode.
+    var giftFlag: Bool?
+    var giftRecipient: String?
+    var giftOccasion: String?
     /// How many reserved yarns kept a remainder that stayed behind as a
     /// leftover when this project was finished. nil for projects finished
     /// before leftovers were tracked.
@@ -276,6 +282,24 @@ extension Project {
             to: calendar.startOfDay(for: finishedDate)
         ).day ?? 0
         return "On the needles for \(Self.durationText(forDays: days))"
+    }
+
+    /// Whether this project is a gift; backed by the decode-safe optional flag.
+    var isGift: Bool {
+        get { giftFlag ?? false }
+        set { giftFlag = newValue }
+    }
+
+    /// "Mum — birthday" style caption for a gift project; falls back
+    /// to whichever part is set, or just "Gift".
+    var giftCaption: String? {
+        guard isGift else { return nil }
+        let recipient = (giftRecipient ?? "").trimmingCharacters(in: .whitespaces)
+        let occasion = (giftOccasion ?? "").trimmingCharacters(in: .whitespaces)
+        if recipient.isEmpty && occasion.isEmpty { return "Gift" }
+        if recipient.isEmpty { return "Gift — \(occasion)" }
+        if occasion.isEmpty { return "For \(recipient)" }
+        return "\(recipient) — \(occasion)"
     }
 }
 

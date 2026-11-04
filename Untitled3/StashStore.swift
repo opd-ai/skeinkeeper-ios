@@ -530,11 +530,12 @@ final class StashStore: ObservableObject {
     }
 
     /// "Knit it again": duplicates a finished project as a fresh, unfinished
-    /// one. Craft, target amount and unit, needle size, pattern link, notes and
-    /// the striping plan carry over; the finished flag, finish date, deadline,
-    /// cast-on date, progress, reservations and consumed records reset, the
-    /// name gains a "take two" suffix, and photos are duplicated on disk so
-    /// each project owns its own copies. Returns the new project.
+    /// one. Craft, target amount and unit, needle size, pattern link, notes,
+    /// the striping plan and the gift details carry over; the finished flag,
+    /// finish date, deadline, cast-on date, progress, reservations and
+    /// consumed records reset, the name gains a "take two" suffix, and
+    /// photos are duplicated on disk so each project owns its own copies.
+    /// Returns the new project.
     @discardableResult
     func knitAgain(_ project: Project) -> Project {
         var copy = project
@@ -746,7 +747,16 @@ final class StashStore: ObservableObject {
             let name = project.name.isEmpty ? "Untitled project" : project.name
             let content = UNMutableNotificationContent()
             content.title = "\(project.craft.rawValue) deadline: \(name)"
-            content.body = "Due \(Project.deadlineDateFormatter.string(from: deadline)) — \(days) \(days == 1 ? "day" : "days") to go."
+            let dueText = "Due \(Project.deadlineDateFormatter.string(from: deadline)) — \(days) \(days == 1 ? "day" : "days") to go."
+            let occasion = project.giftOccasion?.trimmingCharacters(in: .whitespaces) ?? ""
+            let recipient = project.giftRecipient?.trimmingCharacters(in: .whitespaces) ?? ""
+            if project.isGift, !occasion.isEmpty {
+                content.body = dueText + " Ready in time for \(occasion)?"
+            } else if project.isGift, !recipient.isEmpty {
+                content.body = "A gift for \(recipient) — \(dueText)"
+            } else {
+                content.body = dueText
+            }
             content.sound = .default
             let request = UNNotificationRequest(
                 identifier: "deadline-\(project.id.uuidString)",

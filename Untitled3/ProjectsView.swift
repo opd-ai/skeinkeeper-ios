@@ -216,6 +216,20 @@ struct ProjectRowView: View {
                     .background(Capsule().fill(caption.overdue ? Theme.terracottaSoft : Theme.tealSoft))
                     .foregroundStyle(caption.overdue ? Theme.terracotta : Theme.teal)
                 }
+                if project.isGift {
+                    HStack(spacing: 4) {
+                        Image(systemName: "gift.fill")
+                        if let caption = project.giftCaption {
+                            Text(caption)
+                                .lineLimit(1)
+                        }
+                    }
+                    .font(.caption2.weight(.semibold))
+                    .padding(.horizontal, 7)
+                    .padding(.vertical, 3)
+                    .background(Capsule().fill(Theme.terracottaSoft))
+                    .foregroundStyle(Theme.terracotta)
+                }
                 Text(project.craft.rawValue)
                     .font(.caption2.weight(.semibold))
                     .padding(.horizontal, 7)
@@ -265,6 +279,9 @@ struct ProjectEditView: View {
     @State private var reminderDays = 3
     @State private var castOnOn = false
     @State private var castOnDate = Date()
+    @State private var giftOn = false
+    @State private var giftRecipient = ""
+    @State private var giftOccasion = ""
     @State private var photoFiles: [String] = []
     @State private var removedPhotoFiles: [String] = []
     @State private var pickerItems: [PhotosPickerItem] = []
@@ -325,6 +342,7 @@ struct ProjectEditView: View {
                 } footer: {
                     Text("Optional — keep needle or hook size, notes and the pattern link with the project.")
                 }
+                giftSection
                 progressSection
                 deadlineSection
                 castOnSection
@@ -354,6 +372,22 @@ struct ProjectEditView: View {
     }
 
     // MARK: Progress & photos
+
+    private var giftSection: some View {
+        Section {
+            Toggle("This is a gift", isOn: $giftOn.animation(.snappy))
+            if giftOn {
+                TextField("Recipient (e.g. Mum)", text: $giftRecipient)
+                TextField("Occasion (e.g. birthday)", text: $giftOccasion)
+            }
+        } header: {
+            Text("Gift")
+        } footer: {
+            Text(giftOn
+                 ? "The recipient shows as a bow badge on the project card and in the finished gallery's Gifts section, and deadline reminders mention the occasion."
+                 : "Turn on to plan a gift — the recipient and occasion show on the project card, in the finished gallery, and in deadline reminders.")
+        }
+    }
 
     private var progressSection: some View {
         Section {
@@ -529,6 +563,9 @@ struct ProjectEditView: View {
         } else {
             castOnOn = false
         }
+        giftOn = project.isGift
+        giftRecipient = project.giftRecipient ?? ""
+        giftOccasion = project.giftOccasion ?? ""
         loadedExisting = true
     }
 
@@ -548,6 +585,11 @@ struct ProjectEditView: View {
         project.deadline = deadlineOn ? deadline : nil
         project.deadlineReminderDays = deadlineOn && reminderOn ? reminderDays : nil
         project.castOnDate = castOnOn ? castOnDate : nil
+        project.isGift = giftOn
+        let trimmedRecipient = giftRecipient.trimmingCharacters(in: .whitespaces)
+        let trimmedOccasion = giftOccasion.trimmingCharacters(in: .whitespaces)
+        project.giftRecipient = giftOn && !trimmedRecipient.isEmpty ? trimmedRecipient : nil
+        project.giftOccasion = giftOn && !trimmedOccasion.isEmpty ? trimmedOccasion : nil
         if deadlineOn && reminderOn {
             store.requestReminderAuthorization()
         }

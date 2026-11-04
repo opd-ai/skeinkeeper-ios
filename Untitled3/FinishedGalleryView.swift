@@ -13,6 +13,14 @@ struct FinishedGalleryView: View {
 
     private var finished: [Project] { store.finishedProjects }
 
+    private var finishedGifts: [Project] {
+        finished.filter { $0.isGift }
+    }
+
+    private var finishedOthers: [Project] {
+        finished.filter { !$0.isGift }
+    }
+
     private var totalGrams: Double {
         finished
             .compactMap(\.consumed)
@@ -28,21 +36,22 @@ struct FinishedGalleryView: View {
                 if finished.isEmpty {
                     emptyState
                 } else {
-                    LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible())], spacing: 12) {
-                        ForEach(finished) { project in
-                            NavigationLink {
-                                ProjectDetailView(projectID: project.id, store: store)
-                            } label: {
-                                FinishedCard(project: project, store: store)
+                    if !finishedGifts.isEmpty {
+                        VStack(alignment: .leading, spacing: 10) {
+                            Text("Gifts")
+                                .font(.headline)
+                                .foregroundStyle(Theme.ink)
+                            galleryGrid(finishedGifts)
+                        }
+                    }
+                    if !finishedOthers.isEmpty {
+                        VStack(alignment: .leading, spacing: 10) {
+                            if !finishedGifts.isEmpty {
+                                Text("Finished")
+                                    .font(.headline)
+                                    .foregroundStyle(Theme.ink)
                             }
-                            .buttonStyle(.plain)
-                            .contextMenu {
-                                Button {
-                                    remakeProjectID = store.knitAgain(project).id
-                                } label: {
-                                    Label("Knit it again", systemImage: "arrow.clockwise")
-                                }
-                            }
+                            galleryGrid(finishedOthers)
                         }
                     }
                     footnote
@@ -102,6 +111,26 @@ struct FinishedGalleryView: View {
             .foregroundStyle(Theme.muted)
     }
 
+    private func galleryGrid(_ projects: [Project]) -> some View {
+        LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible())], spacing: 12) {
+            ForEach(projects) { project in
+                NavigationLink {
+                    ProjectDetailView(projectID: project.id, store: store)
+                } label: {
+                    FinishedCard(project: project, store: store)
+                }
+                .buttonStyle(.plain)
+                .contextMenu {
+                    Button {
+                        remakeProjectID = store.knitAgain(project).id
+                    } label: {
+                        Label("Knit it again", systemImage: "arrow.clockwise")
+                    }
+                }
+            }
+        }
+    }
+
     private func gramText(_ grams: Double) -> String {
         grams >= 1000
             ? String(format: "%.2f kg", grams / 1000)
@@ -154,6 +183,13 @@ private struct FinishedCard: View {
                     .foregroundStyle(Theme.ink)
                     .lineLimit(2)
                     .multilineTextAlignment(.leading)
+
+                if project.isGift {
+                    Label(project.giftCaption ?? "Gift", systemImage: "gift.fill")
+                        .font(.caption2.weight(.semibold))
+                        .foregroundStyle(Theme.terracotta)
+                        .lineLimit(1)
+                }
 
                 if let date = project.finishedDate {
                     Text(Self.dateText(date))
