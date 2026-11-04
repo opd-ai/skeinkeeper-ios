@@ -436,6 +436,15 @@ struct YarnEntry: Identifiable, Codable, Equatable {
     /// stash files (without these keys) still decode.
     var lowReminderFired: Bool?
     var lowReminderDismissed: Bool?
+    /// Whether this skein is a favorite. Optional so older stash files
+    /// (without this key) still decode.
+    var favoriteFlag: Bool?
+
+    /// Whether this skein is a favorite; backed by the decode-safe optional flag.
+    var isFavorite: Bool {
+        get { favoriteFlag ?? false }
+        set { favoriteFlag = newValue }
+    }
 
     var displayWeight: String {
         weight == .custom

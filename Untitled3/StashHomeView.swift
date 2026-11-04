@@ -15,6 +15,7 @@ struct StashHomeView: View {
     @State private var filterLot: String?
     @State private var filterCollection: String?
     @State private var filterLocation: String?
+    @State private var filterFavoritesOnly = false
     @State private var showAmountFilter = false
     @State private var minAmountText = ""
     @State private var minUnit: AmountUnit = .grams
@@ -57,7 +58,7 @@ struct StashHomeView: View {
 
     private var hasActiveFilters: Bool {
         filterWeight != nil || filterFiber != nil || filterFamily != nil || filterLot != nil
-            || filterCollection != nil || filterLocation != nil
+            || filterCollection != nil || filterLocation != nil || filterFavoritesOnly
             || (showAmountFilter && !(minAmountText.isEmpty || Double(minAmountText) == 0))
     }
 

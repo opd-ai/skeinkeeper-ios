@@ -359,6 +359,14 @@ final class StashStore: ObservableObject {
         }
     }
 
+    /// Marks a stash entry as a favorite (or clears the mark).
+    func setFavorite(_ entryID: UUID, isFavorite: Bool) {
+        if let index = entries.firstIndex(where: { $0.id == entryID }) {
+            entries[index].isFavorite = isFavorite
+            save()
+        }
+    }
+
     /// Quick-add: duplicates an entry as a fresh skein. Weight, custom weight,
     /// fiber, color, unit, name, notes and the low threshold are carried over;
     /// the amount resets to a fresh full-skein quantity, the leftover flag and
