@@ -108,6 +108,10 @@ struct StashHomeView: View {
         var parts = ["\(count) \(count == 1 ? "entry" : "entries")"]
         if grams > 0 { parts.append(String(format: "%.1f kg", grams / 1000)) }
         if meters > 0 { parts.append(String(format: "≈ %.0f m", meters)) }
+        let favorites = store.entries.filter(\.isFavorite).count
+        if favorites > 0 {
+            parts.append("\(favorites) \(favorites == 1 ? "favorite" : "favorites")")
+        }
         return parts.joined(separator: " · ")
     }
 
@@ -365,6 +369,21 @@ struct StashHomeView: View {
                     }
 
                     Button {
+                        withAnimation(.snappy) { filterFavoritesOnly.toggle() }
+                    } label: {
+                        HStack(spacing: 5) {
+                            Image(systemName: filterFavoritesOnly ? "heart.fill" : "heart")
+                            Text("Favorites")
+                        }
+                        .font(.subheadline.weight(.medium))
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 7)
+                        .background(Capsule().fill(filterFavoritesOnly ? Theme.terracotta : Theme.card))
+                        .foregroundStyle(filterFavoritesOnly ? .white : Theme.ink)
+                    }
+                    .accessibilityLabel("Show only favorites")
+
+                    Button {
                         withAnimation(.snappy) { showAmountFilter.toggle() }
                     } label: {
                         HStack(spacing: 5) {
@@ -389,6 +408,7 @@ struct StashHomeView: View {
                                 filterLot = nil
                                 filterCollection = nil
                                 filterLocation = nil
+                                filterFavoritesOnly = false
                                 showAmountFilter = false
                                 minAmountText = ""
                             }
@@ -565,6 +585,19 @@ struct YarnCardView: View {
                     }
                     if let lot = entry.dyeLot, !lot.isEmpty {
                         badge("Lot \(lot)", fill: .white.opacity(0.92), text: Theme.teal)
+                    }
+                }
+                .padding(6)
+
+                HStack {
+                    Spacer(minLength: 0)
+                    if entry.isFavorite {
+                        Image(systemName: "heart.fill")
+                            .font(.caption.weight(.bold))
+                            .foregroundStyle(Theme.terracotta)
+                            .padding(5)
+                            .background(Circle().fill(.white.opacity(0.92)))
+                            .accessibilityLabel("Favorite")
                     }
                 }
                 .padding(6)

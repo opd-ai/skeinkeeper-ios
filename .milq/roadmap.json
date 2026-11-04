@@ -628,9 +628,9 @@
       "mockups" : [
 
       ],
-      "status" : "in_progress",
+      "status" : "done",
       "title" : "Favorite your best yarns",
-      "updatedAt" : "2026-11-04T20:03:40Z"
+      "updatedAt" : "2026-11-04T20:05:25Z"
     },
     {
       "createdAt" : "2026-11-04T19:55:14Z",
@@ -674,6 +674,18 @@
       "status" : "pending",
       "title" : "See your stash-down momentum",
       "updatedAt" : "2026-11-04T19:55:14Z"
+    },
+    {
+      "createdAt" : "2026-11-04T20:05:29Z",
+      "description" : "Act as an autonomous iOS product and growth expert. Analyze the app using any available app listing, screenshots, reviews, website, and other public information. If key information is missing, make reasonable assumptions, label them, and continue—do not ask me questions.\n\nRecommend the highest-impact ways to make the app more useful, appealing, and commercially successful without compromising usability, accessibility, privacy, or trust. Assess its audience, value proposition, onboarding, core experience, iOS fit, differentiation, growth, and monetization.\n\nDeliver:\n1. A brief verdict: biggest opportunity and biggest weakness.\n2. The five most valuable improvements, ranked by impact and effort.\n3. A sharper positioning statement.\n4. A practical 90-day action plan with success metrics.\n\nBe candid and specific. Separate facts from assumptions, verify current market claims with sources, and avoid unsupported forecasts or generic feature ideas.",
+      "glyph" : "Money",
+      "id" : "937ec565",
+      "mockups" : [
+
+      ],
+      "status" : "pending",
+      "title" : "Commercial Success",
+      "updatedAt" : "2026-11-04T20:05:29Z"
     }
   ],
   "version" : 1

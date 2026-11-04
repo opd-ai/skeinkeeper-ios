@@ -66,6 +66,15 @@ struct YarnDetailView: View {
         .navigationTitle(entry.name.isEmpty ? "Yarn" : entry.name)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
+            ToolbarItem(placement: .topBarLeading) {
+                Button {
+                    store.setFavorite(entry.id, isFavorite: !entry.isFavorite)
+                } label: {
+                    Image(systemName: entry.isFavorite ? "heart.fill" : "heart")
+                        .foregroundStyle(entry.isFavorite ? Theme.terracotta : Theme.teal)
+                }
+                .accessibilityLabel(entry.isFavorite ? "Remove from favorites" : "Add to favorites")
+            }
             ToolbarItem(placement: .topBarTrailing) {
                 Menu {
                     Button {
