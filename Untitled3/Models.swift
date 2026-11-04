@@ -176,6 +176,40 @@ struct Project: Identifiable, Codable, Equatable {
     var photoFiles: [String]?
     /// Striping plan for colorwork: colors in order with stripe counts. nil for older projects.
     var stripes: [StripeStop]?
+    /// Optional deadline the user set in the edit sheet; nil means no deadline.
+    var deadline: Date?
+}
+
+extension Project {
+    /// Days from today to the deadline: positive = days left, negative = overdue. nil when no deadline.
+    var deadlineDaysRemaining: Int? {
+        guard let deadline else { return nil }
+        let calendar = Calendar.current
+        return calendar.dateComponents(
+            [.day],
+            from: calendar.startOfDay(for: Date()),
+            to: calendar.startOfDay(for: deadline)
+        ).day
+    }
+
+    /// Countdown text for the deadline; `overdue` marks it for terracotta coloring.
+    var deadlineCaption: (text: String, overdue: Bool)? {
+        guard let days = deadlineDaysRemaining else { return nil }
+        switch days {
+        case 2...: return ("\(days) days left", false)
+        case 1: return ("1 day left", false)
+        case 0: return ("Due today", true)
+        default:
+            let late = -days
+            return late == 1 ? ("1 day overdue", true) : ("\(late) days overdue", true)
+        }
+    }
+
+    static let deadlineDateFormatter: DateFormatter = {
+        let formatter = DateFormatter()
+        formatter.dateStyle = .medium
+        return formatter
+    }()
 }
 
 // MARK: - Striping plan

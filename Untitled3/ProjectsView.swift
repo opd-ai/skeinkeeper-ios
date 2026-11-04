@@ -179,6 +179,18 @@ struct ProjectRowView: View {
                         .background(Capsule().fill(Theme.terracottaSoft))
                         .foregroundStyle(Theme.terracotta)
                 }
+                if project.isFinished, let savedDeadline = project.deadline {
+                    Text(Project.deadlineDateFormatter.string(from: savedDeadline))
+                        .font(.caption2)
+                        .foregroundStyle(Theme.muted)
+                } else if let caption = project.deadlineCaption {
+                    Text(caption.text)
+                        .font(.caption2.weight(.semibold))
+                        .padding(.horizontal, 7)
+                        .padding(.vertical, 3)
+                        .background(Capsule().fill(caption.overdue ? Theme.terracottaSoft : Theme.tealSoft))
+                        .foregroundStyle(caption.overdue ? Theme.terracotta : Theme.teal)
+                }
                 Text(project.craft.rawValue)
                     .font(.caption2.weight(.semibold))
                     .padding(.horizontal, 7)
@@ -222,6 +234,8 @@ struct ProjectEditView: View {
     @State private var notes = ""
     @State private var progressTracked = false
     @State private var progressPercent: Double = 0
+    @State private var deadlineOn = false
+    @State private var deadline = Calendar.current.date(byAdding: .day, value: 14, to: Date()) ?? Date()
     @State private var photoFiles: [String] = []
     @State private var removedPhotoFiles: [String] = []
     @State private var pickerItems: [PhotosPickerItem] = []
@@ -283,6 +297,7 @@ struct ProjectEditView: View {
                     Text("Optional — keep needle or hook size, notes and the pattern link with the project.")
                 }
                 progressSection
+                deadlineSection
                 photoSection
             }
             .scrollContentBackground(.hidden)
@@ -331,6 +346,21 @@ struct ProjectEditView: View {
             Text(progressTracked
                  ? "Slide to how far along the project is — a teal bar shows on the project card."
                  : "Turn on to track how far along the project is with a slider.")
+        }
+    }
+
+    private var deadlineSection: some View {
+        Section {
+            Toggle("Set a deadline", isOn: $deadlineOn.animation(.snappy))
+            if deadlineOn {
+                DatePicker("Deadline", selection: $deadline, displayedComponents: .date)
+            }
+        } header: {
+            Text("Deadline")
+        } footer: {
+            Text(deadlineOn
+                 ? "The project card counts down the days left and flags the deadline when it passes."
+                 : "Turn on to set a target date and see a countdown on the project card.")
         }
     }
 
@@ -419,6 +449,12 @@ struct ProjectEditView: View {
             progressPercent = 0
         }
         photoFiles = project.photoFiles ?? []
+        if let savedDeadline = project.deadline {
+            deadlineOn = true
+            deadline = savedDeadline
+        } else {
+            deadlineOn = false
+        }
         loadedExisting = true
     }
 
@@ -435,6 +471,7 @@ struct ProjectEditView: View {
             ? min(100, max(0, progressPercent))
             : nil
         project.photoFiles = photoFiles
+        project.deadline = deadlineOn ? deadline : nil
 
         if existing == nil {
             store.addProject(project)

@@ -121,6 +121,18 @@ struct ProjectDetailView: View {
                     .foregroundStyle(Theme.teal)
             }
 
+            if let savedDeadline = project.deadline {
+                if project.isFinished {
+                    Label("Deadline \(Project.deadlineDateFormatter.string(from: savedDeadline))", systemImage: "calendar")
+                        .font(.caption)
+                        .foregroundStyle(Theme.muted)
+                } else if let caption = project.deadlineCaption {
+                    Label(caption.text, systemImage: caption.overdue ? "calendar.badge.exclamationmark" : "calendar")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(caption.overdue ? Theme.terracotta : Theme.teal)
+                }
+            }
+
             if !project.isFinished, let progress = project.progressPercent {
                 VStack(alignment: .leading, spacing: 5) {
                     HStack {
