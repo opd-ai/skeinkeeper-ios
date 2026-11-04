@@ -12,6 +12,7 @@ struct Untitled3App: App {
     @StateObject private var lock = AppLockController()
     @StateObject private var store = StashStore()
     @StateObject private var pro = ProManager()
+    @StateObject private var sync = CloudSyncManager()
     @Environment(\.scenePhase) private var scenePhase
 
     /// The onboarding runs only once: the sample-or-empty choice is applied
@@ -24,6 +25,7 @@ struct Untitled3App: App {
             ContentView(store: store)
                 .environmentObject(lock)
                 .environmentObject(pro)
+                .environmentObject(sync)
                 .overlay {
                     if lock.isLocked {
                         AppLockScreen(lock: lock)
@@ -36,6 +38,10 @@ struct Untitled3App: App {
                     if phase == .background {
                         lock.lockIfEnabled()
                     }
+                    // Pull changes made on other devices when returning.
+                    if phase == .active {
+                        sync.refreshNow()
+                    }
                 }
                 .fullScreenCover(isPresented: $showOnboarding) {
                     OnboardingFlowView(store: store) {
@@ -43,6 +49,10 @@ struct Untitled3App: App {
                     }
                 }
                 .onAppear {
+                    sync.store = store
+                    // Every synced data change schedules a debounced push.
+                    store.onDataChange = { [weak sync] in sync?.pushSoon() }
+                    sync.refreshNow()
                     if !hasCompletedOnboarding {
                         showOnboarding = true
                     }

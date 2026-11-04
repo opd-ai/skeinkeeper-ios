@@ -89,6 +89,8 @@ final class StashStore: ObservableObject {
         loadWishlist()
         loadTools()
         loadQueue()
+        loadSyncMetadata()
+        initializeSyncStamps()
         writeWidgetMirror()
         evaluateLowReminders()
         syncDeadlineReminders()
@@ -106,6 +108,7 @@ final class StashStore: ObservableObject {
     }
 
     func save() {
+        stampEntryChanges()
         let encoder = JSONEncoder()
         encoder.dateEncodingStrategy = .iso8601
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
@@ -115,6 +118,7 @@ final class StashStore: ObservableObject {
         writeWidgetMirror()
         WidgetCenter.shared.reloadAllTimelines()
         evaluateLowReminders()
+        onDataChange?()
     }
 
     // MARK: Projects persistence
@@ -129,6 +133,7 @@ final class StashStore: ObservableObject {
     }
 
     func saveProjects() {
+        stampProjectChanges()
         let encoder = JSONEncoder()
         encoder.dateEncodingStrategy = .iso8601
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
@@ -142,6 +147,7 @@ final class StashStore: ObservableObject {
         // since the next-deadline widget mirrors this data.
         writeWidgetMirror()
         WidgetCenter.shared.reloadAllTimelines()
+        onDataChange?()
     }
 
     // MARK: Wishlist persistence
@@ -156,12 +162,14 @@ final class StashStore: ObservableObject {
     }
 
     func saveWishlist() {
+        stampWishlistChanges()
         let encoder = JSONEncoder()
         encoder.dateEncodingStrategy = .iso8601
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
         if let data = try? encoder.encode(wishlist) {
             try? data.write(to: wishlistURL, options: .atomic)
         }
+        onDataChange?()
     }
 
     func addWishlistItem(_ item: WishlistItem) {
@@ -188,12 +196,14 @@ final class StashStore: ObservableObject {
     }
 
     func saveTools() {
+        stampToolChanges()
         let encoder = JSONEncoder()
         encoder.dateEncodingStrategy = .iso8601
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
         if let data = try? encoder.encode(tools) {
             try? data.write(to: toolsURL, options: .atomic)
         }
+        onDataChange?()
     }
 
     func addTool(_ tool: ToolItem) {
@@ -1144,6 +1154,381 @@ final class StashStore: ObservableObject {
         projects.removeAll { $0.isSample }
         save()
         saveProjects()
+    }
+
+    // MARK: iCloud sync
+
+    /// The sync payload: a JSON snapshot of everything that follows the user
+    /// across devices — stash, projects, wishlist, tools and deletion
+    /// tombstones. Photos travel alongside it as CloudKit assets.
+    struct SyncPayload: Codable {
+        var format = "skeinkeeper-sync"
+        var version = 1
+        var deviceID = ""
+        var exportedAt = Date()
+        var entries: [YarnEntry] = []
+        var projects: [Project] = []
+        var wishlist: [WishlistItem] = []
+        var tools: [ToolItem] = []
+        var tombstones: [String: Date] = [:]
+    }
+
+    /// Called after any synced data change so the sync engine can push.
+    var onDataChange: (() -> Void)?
+
+    private var lastStampedEntries: [UUID: YarnEntry] = [:]
+    private var lastStampedProjects: [UUID: Project] = [:]
+    private var lastStampedWishlist: [UUID: WishlistItem] = [:]
+    private var lastStampedTools: [UUID: ToolItem] = [:]
+
+    /// Deletion records, keyed "entry:<uuid>", "project:<uuid>", "wishlist:<uuid>"
+    /// or "tool:<uuid>", so a delete on one device propagates to the others.
+    private(set) var syncTombstones: [String: Date] = [:]
+
+    private var tombstonesURL: URL {
+        documents.appendingPathComponent("sync-tombstones.json")
+    }
+
+    /// Where the older side of a conflict is preserved when a remote edit
+    /// overwrites a locally edited item.
+    private var syncBackupsDirectory: URL {
+        documents.appendingPathComponent("LocalSyncBackups", isDirectory: true)
+    }
+
+    /// A stable identifier for this device, part of the sync payload.
+    var deviceID: String {
+        if let existing = UserDefaults.standard.string(forKey: "syncDeviceID") {
+            return existing
+        }
+        let id = UUID().uuidString
+        UserDefaults.standard.set(id, forKey: "syncDeviceID")
+        return id
+    }
+
+    private func loadSyncMetadata() {
+        if let data = try? Data(contentsOf: tombstonesURL),
+           let decoded = try? JSONDecoder().decode([String: Date].self, from: data) {
+            syncTombstones = decoded
+        }
+    }
+
+    private func persistTombstones() {
+        if let data = try? JSONEncoder().encode(syncTombstones) {
+            try? data.write(to: tombstonesURL, options: .atomic)
+        }
+    }
+
+    private func appendTombstones(_ keys: [String]) {
+        guard !keys.isEmpty else { return }
+        let now = Date()
+        for key in keys { syncTombstones[key] = now }
+        persistTombstones()
+    }
+
+    /// Snapshots the items loaded from disk as the comparison baseline,
+    /// without stamping anything, so on-launch housekeeping doesn't look
+    /// like a user edit.
+    private func initializeSyncStamps() {
+        lastStampedEntries = Dictionary(uniqueKeysWithValues: entries.map { ($0.id, $0) })
+        lastStampedProjects = Dictionary(uniqueKeysWithValues: projects.map { ($0.id, $0) })
+        lastStampedWishlist = Dictionary(uniqueKeysWithValues: wishlist.map { ($0.id, $0) })
+        lastStampedTools = Dictionary(uniqueKeysWithValues: tools.map { ($0.id, $0) })
+    }
+
+    private func stampEntryChanges() {
+        let now = Date()
+        var currentIDs = Set<UUID>()
+        var removed: [String] = []
+        for index in entries.indices {
+            let entry = entries[index]
+            currentIDs.insert(entry.id)
+            if let previous = lastStampedEntries[entry.id] {
+                if previous != entry {
+                    entries[index].editedAt = now
+                    lastStampedEntries[entry.id] = entries[index]
+                }
+            } else {
+                lastStampedEntries[entry.id] = entry
+            }
+        }
+        for id in lastStampedEntries.keys where !currentIDs.contains(id) {
+            removed.append("entry:\(id.uuidString)")
+            lastStampedEntries.removeValue(forKey: id)
+        }
+        appendTombstones(removed)
+    }
+
+    private func stampProjectChanges() {
+        let now = Date()
+        var currentIDs = Set<UUID>()
+        var removed: [String] = []
+        for index in projects.indices {
+            let project = projects[index]
+            currentIDs.insert(project.id)
+            if let previous = lastStampedProjects[project.id] {
+                if previous != project {
+                    projects[index].editedAt = now
+                    lastStampedProjects[project.id] = projects[index]
+                }
+            } else {
+                lastStampedProjects[project.id] = project
+            }
+        }
+        for id in lastStampedProjects.keys where !currentIDs.contains(id) {
+            removed.append("project:\(id.uuidString)")
+            lastStampedProjects.removeValue(forKey: id)
+        }
+        appendTombstones(removed)
+    }
+
+    private func stampWishlistChanges() {
+        let now = Date()
+        var currentIDs = Set<UUID>()
+        var removed: [String] = []
+        for index in wishlist.indices {
+            let item = wishlist[index]
+            currentIDs.insert(item.id)
+            if let previous = lastStampedWishlist[item.id] {
+                if previous != item {
+                    wishlist[index].editedAt = now
+                    lastStampedWishlist[item.id] = wishlist[index]
+                }
+            } else {
+                lastStampedWishlist[item.id] = item
+            }
+        }
+        for id in lastStampedWishlist.keys where !currentIDs.contains(id) {
+            removed.append("wishlist:\(id.uuidString)")
+            lastStampedWishlist.removeValue(forKey: id)
+        }
+        appendTombstones(removed)
+    }
+
+    private func stampToolChanges() {
+        let now = Date()
+        var currentIDs = Set<UUID>()
+        var removed: [String] = []
+        for index in tools.indices {
+            let tool = tools[index]
+            currentIDs.insert(tool.id)
+            if let previous = lastStampedTools[tool.id] {
+                if previous != tool {
+                    tools[index].editedAt = now
+                    lastStampedTools[tool.id] = tools[index]
+                }
+            } else {
+                lastStampedTools[tool.id] = tool
+            }
+        }
+        for id in lastStampedTools.keys where !currentIDs.contains(id) {
+            removed.append("tool:\(id.uuidString)")
+            lastStampedTools.removeValue(forKey: id)
+        }
+        appendTombstones(removed)
+    }
+
+    /// The last-edit time used for last-writer-wins merging: the explicit
+    /// edit stamp when there is one, otherwise the item's creation date.
+    private static func stamp(of entry: YarnEntry) -> Date {
+        entry.editedAt ?? entry.dateAdded
+    }
+    private static func stamp(of project: Project) -> Date {
+        project.editedAt ?? project.dateCreated
+    }
+    private static func stamp(of item: WishlistItem) -> Date {
+        item.editedAt ?? item.dateAdded
+    }
+    private static func stamp(of tool: ToolItem) -> Date {
+        tool.editedAt ?? tool.dateAdded
+    }
+
+    /// Builds the sync payload from the current data.
+    func currentSyncPayload() -> SyncPayload {
+        SyncPayload(
+            deviceID: deviceID,
+            entries: entries,
+            projects: projects,
+            wishlist: wishlist,
+            tools: tools,
+            tombstones: syncTombstones
+        )
+    }
+
+    /// Decodes a sync payload received from iCloud without touching current data.
+    func decodeSyncPayload(_ data: Data?) -> SyncPayload? {
+        guard let data else { return nil }
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        guard let payload = try? decoder.decode(SyncPayload.self, from: data),
+              payload.format == "skeinkeeper-sync" else { return nil }
+        return payload
+    }
+
+    /// Merges a remote payload into local data, last-writer-wins per item.
+    /// When a remote value overwrites a locally edited item, the pre-merge
+    /// local snapshot is archived into Documents/LocalSyncBackups so the
+    /// older version is never lost silently. Returns the archive URL, if any.
+    @discardableResult
+    func mergeSyncPayload(_ remote: SyncPayload) -> URL? {
+        let localSnapshot = currentSyncPayload()
+        var overwritten = 0
+
+        // Stash entries.
+        for remoteEntry in remote.entries {
+            if let index = entries.firstIndex(where: { $0.id == remoteEntry.id }) {
+                if Self.stamp(of: remoteEntry) > Self.stamp(of: entries[index]) {
+                    entries[index] = remoteEntry
+                    overwritten += 1
+                }
+            } else {
+                let key = "entry:\(remoteEntry.id.uuidString)"
+                if let deleted = syncTombstones[key], deleted > Self.stamp(of: remoteEntry) {
+                    continue // deleted here after its remote last edit — stays deleted
+                }
+                entries.insert(remoteEntry, at: 0)
+            }
+        }
+        for entry in entries where !remote.entries.contains(where: { $0.id == entry.id }) {
+            let key = "entry:\(entry.id.uuidString)"
+            if let deleted = remote.tombstones[key], deleted > Self.stamp(of: entry) {
+                entries.removeAll { $0.id == entry.id }
+            }
+        }
+
+        // Projects.
+        for remoteProject in remote.projects {
+            if let index = projects.firstIndex(where: { $0.id == remoteProject.id }) {
+                if Self.stamp(of: remoteProject) > Self.stamp(of: projects[index]) {
+                    projects[index] = remoteProject
+                    overwritten += 1
+                }
+            } else {
+                let key = "project:\(remoteProject.id.uuidString)"
+                if let deleted = syncTombstones[key], deleted > Self.stamp(of: remoteProject) {
+                    continue
+                }
+                projects.insert(remoteProject, at: 0)
+            }
+        }
+        for project in projects where !remote.projects.contains(where: { $0.id == project.id }) {
+            let key = "project:\(project.id.uuidString)"
+            if let deleted = remote.tombstones[key], deleted > Self.stamp(of: project) {
+                projects.removeAll { $0.id == project.id }
+            }
+        }
+
+        // Wishlist.
+        for remoteItem in remote.wishlist {
+            if let index = wishlist.firstIndex(where: { $0.id == remoteItem.id }) {
+                if Self.stamp(of: remoteItem) > Self.stamp(of: wishlist[index]) {
+                    wishlist[index] = remoteItem
+                    overwritten += 1
+                }
+            } else {
+                let key = "wishlist:\(remoteItem.id.uuidString)"
+                if let deleted = syncTombstones[key], deleted > Self.stamp(of: remoteItem) {
+                    continue
+                }
+                wishlist.insert(remoteItem, at: 0)
+            }
+        }
+        for item in wishlist where !remote.wishlist.contains(where: { $0.id == item.id }) {
+            let key = "wishlist:\(item.id.uuidString)"
+            if let deleted = remote.tombstones[key], deleted > Self.stamp(of: item) {
+                wishlist.removeAll { $0.id == item.id }
+            }
+        }
+
+        // Tools.
+        for remoteTool in remote.tools {
+            if let index = tools.firstIndex(where: { $0.id == remoteTool.id }) {
+                if Self.stamp(of: remoteTool) > Self.stamp(of: tools[index]) {
+                    tools[index] = remoteTool
+                    overwritten += 1
+                }
+            } else {
+                let key = "tool:\(remoteTool.id.uuidString)"
+                if let deleted = syncTombstones[key], deleted > Self.stamp(of: remoteTool) {
+                    continue
+                }
+                tools.insert(remoteTool, at: 0)
+            }
+        }
+        for tool in tools where !remote.tools.contains(where: { $0.id == tool.id }) {
+            let key = "tool:\(tool.id.uuidString)"
+            if let deleted = remote.tombstones[key], deleted > Self.stamp(of: tool) {
+                tools.removeAll { $0.id == tool.id }
+            }
+        }
+
+        // Tombstone maps merge, keeping the newest date per key.
+        for (key, date) in remote.tombstones {
+            if let existing = syncTombstones[key] {
+                if date > existing { syncTombstones[key] = date }
+            } else {
+                syncTombstones[key] = date
+            }
+        }
+        persistTombstones()
+
+        save()
+        saveProjects()
+        saveWishlist()
+        saveTools()
+
+        guard overwritten > 0 else { return nil }
+        return archiveSyncSnapshot(localSnapshot)
+    }
+
+    /// Writes a pre-merge local snapshot into Documents/LocalSyncBackups.
+    private func archiveSyncSnapshot(_ payload: SyncPayload) -> URL? {
+        let formatter = DateFormatter()
+        formatter.dateFormat = "yyyy-MM-dd-HH-mm-ss"
+        let name = "LocalSyncBackup-\(formatter.string(from: Date())).json"
+        let encoder = JSONEncoder()
+        encoder.dateEncodingStrategy = .iso8601
+        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+        guard let data = try? encoder.encode(payload) else { return nil }
+        do {
+            try FileManager.default.createDirectory(at: syncBackupsDirectory, withIntermediateDirectories: true)
+            let url = syncBackupsDirectory.appendingPathComponent(name)
+            try data.write(to: url, options: .atomic)
+            return url
+        } catch {
+            return nil
+        }
+    }
+
+    // MARK: Sync photos
+
+    func photoFileURL(_ name: String) -> URL {
+        photoDirectory.appendingPathComponent(name)
+    }
+
+    func photoExists(_ name: String) -> Bool {
+        FileManager.default.fileExists(atPath: photoFileURL(name).path)
+    }
+
+    func writePhoto(_ data: Data, name: String) throws {
+        try FileManager.default.createDirectory(at: photoDirectory, withIntermediateDirectories: true)
+        try data.write(to: photoFileURL(name), options: .atomic)
+    }
+
+    /// Every photo file referenced by the stash or by projects, sorted for
+    /// stable record fields.
+    func referencedPhotoNames() -> [String] {
+        var seen = Set<String>()
+        for entry in entries {
+            for name in entry.photoFiles where !name.isEmpty {
+                seen.insert(name)
+            }
+        }
+        for project in projects {
+            for name in project.photoFiles ?? [] where !name.isEmpty {
+                seen.insert(name)
+            }
+        }
+        return Array(seen).sorted()
     }
 
     // MARK: Helpers

@@ -161,6 +161,10 @@ struct Project: Identifiable, Codable, Equatable {
     var finishedDate: Date?
     var reservations: [Reservation] = []
     var dateCreated: Date = Date()
+    /// When this project was last changed on this device; used by the
+    /// optional iCloud sync for last-writer-wins merging. Optional so older
+    /// saved projects still decode.
+    var editedAt: Date?
     /// Planner inputs (user-entered): own gauge in stitches per 10 cm and planned item.
     var gaugeStitches: Double?
     var plannedItem: PlannedItem?
@@ -428,6 +432,10 @@ struct YarnEntry: Identifiable, Codable, Equatable {
     var notes: String = ""
     var isLeftover: Bool = false
     var dateAdded: Date = Date()
+    /// When this entry was last changed on this device; used by the
+    /// optional iCloud sync for last-writer-wins merging. Optional so older
+    /// stash files (without this key) still decode.
+    var editedAt: Date?
     /// Low-yarn reminder threshold as a percentage of a full skein.
     /// nil means "use the app-wide default from Settings".
     var lowThresholdPct: Double?
@@ -541,6 +549,9 @@ struct WishlistItem: Identifiable, Codable, Equatable {
     var targetAmount: Double?
     var targetUnit: AmountUnit = .grams
     var dateAdded: Date = Date()
+    /// When this wishlist item was last changed on this device; used by the
+    /// optional iCloud sync for last-writer-wins merging.
+    var editedAt: Date?
 
     var displayWeight: String {
         weight == .custom
@@ -574,6 +585,9 @@ struct ToolItem: Identifiable, Codable, Equatable {
     var lengthCm: Double?
     var isInUse: Bool = false
     var dateAdded: Date = Date()
+    /// When this tool was last changed on this device; used by the
+    /// optional iCloud sync for last-writer-wins merging.
+    var editedAt: Date?
 
     /// The caption under the size, e.g. "Circular · 80 cm · Birch".
     var detailLine: String {

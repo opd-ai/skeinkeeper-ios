@@ -11,6 +11,7 @@ struct LowStockView: View {
     @Environment(\.dismiss) private var dismiss
     @EnvironmentObject private var lock: AppLockController
     @EnvironmentObject private var pro: ProManager
+    @EnvironmentObject private var sync: CloudSyncManager
     @ObservedObject var store: StashStore
 
     @State private var showPaywall = false
@@ -32,6 +33,7 @@ struct LowStockView: View {
                     }
 
                     settingsCard
+                    syncCard
                     privacyCard
                     sampleCard
                 }
@@ -117,6 +119,57 @@ struct LowStockView: View {
     }
 
     // MARK: Settings
+
+    /// The iCloud sync card: off by default, with an explicit status line
+    /// ("Up to date", "Syncing…", or "iCloud off — changes stay on this
+    /// device") and graceful degradation to local-only behaviour.
+    private var syncCard: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Toggle(isOn: Binding(
+                get: { sync.isEnabled },
+                set: { sync.setEnabled($0) }
+            )) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("iCloud sync")
+                        .font(.subheadline)
+                    Text("Your stash, projects, wishlist and tools follow you across iPhone and iPad — photos included, no account in the app.")
+                        .font(.caption)
+                        .foregroundStyle(Theme.muted)
+                }
+            }
+            .tint(Theme.teal)
+
+            HStack(spacing: 6) {
+                switch sync.status {
+                case .disabled:
+                    Label("Off — changes stay on this device.", systemImage: "icloud.slash")
+                        .foregroundStyle(Theme.muted)
+                case .syncing:
+                    ProgressView()
+                        .controlSize(.small)
+                    Text("Syncing…")
+                        .foregroundStyle(Theme.muted)
+                case .upToDate:
+                    Label("Up to date", systemImage: "checkmark.icloud")
+                        .foregroundStyle(Theme.teal)
+                case .iCloudOff:
+                    Label("iCloud off — changes stay on this device.", systemImage: "icloud.slash")
+                        .foregroundStyle(Theme.muted)
+                case .error(let message):
+                    Label(message, systemImage: "exclamationmark.icloud")
+                        .foregroundStyle(Theme.terracotta)
+                }
+            }
+            .font(.caption)
+
+            Text("Newer edits win when a skein or project changed on two devices, and the older version is kept in your local backup folder.")
+                .font(.caption)
+                .foregroundStyle(Theme.muted)
+        }
+        .padding(16)
+        .background(RoundedRectangle(cornerRadius: 20).fill(Theme.card))
+        .shadow(color: .black.opacity(0.05), radius: 5, y: 2)
+    }
 
     private var privacyCard: some View {
         VStack(alignment: .leading, spacing: 14) {
@@ -279,4 +332,5 @@ private var sampleCard: some View {
     LowStockView(store: StashStore())
         .environmentObject(AppLockController())
         .environmentObject(ProManager())
+        .environmentObject(CloudSyncManager())
 }
