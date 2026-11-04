@@ -427,6 +427,8 @@ struct YarnEntry: Identifiable, Codable, Equatable {
     var collectionName: String?
     /// Optional storage location (e.g. "Box 2 — closet shelf").
     var location: String?
+    /// Optional care instructions (e.g. "Hand wash, dry flat"); printed on yarn tags.
+    var careInstructions: String?
     /// Optional price paid for this entry, in the chosen currency symbol;
     /// nil means no price was recorded.
     var pricePaid: Double?

@@ -25,6 +25,7 @@ struct YarnEditView: View {
     @State private var collectionChoice: String?
     @State private var newCollectionName = ""
     @State private var location = ""
+    @State private var careText = ""
     @State private var priceText = ""
     @State private var currencySymbol = "$"
     @State private var photoFiles: [String] = []
@@ -124,6 +125,8 @@ struct YarnEditView: View {
                 .autocorrectionDisabled()
 
             TextField("Storage location (optional, e.g. Box 2 — closet shelf)", text: $location)
+
+            TextField("Care (optional, e.g. Hand wash, dry flat)", text: $careText)
 
             Picker("Collection", selection: $collectionChoice) {
                 Text("No collection").tag(String?.none)
@@ -336,6 +339,7 @@ struct YarnEditView: View {
         collectionChoice = entry.collectionName
         newCollectionName = ""
         location = entry.location ?? ""
+        careText = entry.careInstructions ?? ""
         if let price = entry.pricePaid {
             priceText = String(format: "%.2f", price)
         } else {
@@ -401,6 +405,8 @@ struct YarnEditView: View {
             : collectionChoice
         let trimmedLocation = location.trimmingCharacters(in: .whitespaces)
         entry.location = trimmedLocation.isEmpty ? nil : trimmedLocation
+        let trimmedCare = careText.trimmingCharacters(in: .whitespacesAndNewlines)
+        entry.careInstructions = trimmedCare.isEmpty ? nil : trimmedCare
         let trimmedPrice = priceText.trimmingCharacters(in: .whitespaces)
         if let value = Double(trimmedPrice.replacingOccurrences(of: ",", with: ".")), value >= 0 {
             entry.pricePaid = value

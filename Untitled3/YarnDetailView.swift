@@ -246,6 +246,10 @@ struct YarnDetailView: View {
                 Divider()
                 factRow("Dye lot", value: lot)
             }
+            if let care = entry.careInstructions, !care.isEmpty {
+                Divider()
+                factRow("Care", value: care)
+            }
             if let location = entry.location, !location.isEmpty {
                 Divider()
                 factRow("Location", value: location)

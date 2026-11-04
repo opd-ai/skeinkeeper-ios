@@ -250,6 +250,18 @@ struct YarnTagCard: View {
                         .lineLimit(1)
                 }
 
+                if let care = entry.careInstructions, !care.isEmpty {
+                    HStack(spacing: 4) {
+                        Image(systemName: "drop")
+                            .font(.caption2.weight(.semibold))
+                        Text(care)
+                            .font(.caption)
+                            .lineLimit(2)
+                            .multilineTextAlignment(.leading)
+                    }
+                    .foregroundStyle(Theme.terracotta)
+                }
+
                 Text("\(entry.formattedAmount) \(entry.unit.rawValue) remaining")
                     .font(.subheadline.weight(.bold))
                     .foregroundStyle(Theme.teal)
