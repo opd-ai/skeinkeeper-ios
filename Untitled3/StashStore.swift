@@ -13,6 +13,7 @@ final class StashStore: ObservableObject {
     @Published var entries: [YarnEntry] = []
     @Published var projects: [Project] = []
     @Published var wishlist: [WishlistItem] = []
+    @Published var tools: [ToolItem] = []
 
     /// Whether low-yarn notifications are sent (the bell list always works).
     @Published var lowRemindersEnabled: Bool {
@@ -49,6 +50,10 @@ final class StashStore: ObservableObject {
         documents.appendingPathComponent("wishlist.json")
     }
 
+    private var toolsURL: URL {
+        documents.appendingPathComponent("tools.json")
+    }
+
     private var photoDirectory: URL {
         documents.appendingPathComponent("Photos", isDirectory: true)
     }
@@ -63,6 +68,7 @@ final class StashStore: ObservableObject {
         load()
         loadProjects()
         loadWishlist()
+        loadTools()
         writeWidgetMirror()
         evaluateLowReminders()
     }
@@ -140,6 +146,84 @@ final class StashStore: ObservableObject {
             wishlist[index] = item
             saveWishlist()
         }
+    }
+
+    // MARK: Tools (needles & hooks)
+
+    func loadTools() {
+        guard let data = try? Data(contentsOf: toolsURL) else { return }
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        if let decoded = try? decoder.decode([ToolItem].self, from: data) {
+            tools = decoded
+        }
+    }
+
+    func saveTools() {
+        let encoder = JSONEncoder()
+        encoder.dateEncodingStrategy = .iso8601
+        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+        if let data = try? encoder.encode(tools) {
+            try? data.write(to: toolsURL, options: .atomic)
+        }
+    }
+
+    func addTool(_ tool: ToolItem) {
+        tools.insert(tool, at: 0)
+        saveTools()
+    }
+
+    func updateTool(_ tool: ToolItem) {
+        if let index = tools.firstIndex(where: { $0.id == tool.id }) {
+            tools[index] = tool
+            saveTools()
+        }
+    }
+
+    func deleteTool(_ tool: ToolItem) {
+        tools.removeAll { $0.id == tool.id }
+        saveTools()
+    }
+
+    func setToolInUse(_ tool: ToolItem, isInUse: Bool) {
+        if let index = tools.firstIndex(where: { $0.id == tool.id }) {
+            tools[index].isInUse = isInUse
+            saveTools()
+        }
+    }
+
+    /// Normalises a size string for comparison: lowercase, no spaces, and
+    /// without a leading "US" or trailing "mm", so "3.5 mm" and "3.5mm" match.
+    static func normalizedSize(_ text: String) -> String {
+        var size = text.lowercased().replacingOccurrences(of: " ", with: "")
+        if size.hasSuffix("mm") { size = String(size.dropLast(2)) }
+        if size.hasPrefix("us") { size = String(size.dropFirst(2)) }
+        return size
+    }
+
+    /// Active projects that record a needle or hook size.
+    var activeProjectToolSizes: [(project: Project, size: String)] {
+        projects
+            .filter { !$0.isFinished }
+            .compactMap { project in
+                guard let size = project.needleSize, !size.isEmpty else { return nil }
+                return (project, size)
+            }
+    }
+
+    /// Sizes asked for by active projects that have no matching tool in the
+    /// case, one entry per distinct size.
+    var missingToolSizes: [(size: String, project: Project)] {
+        let owned = Set(tools.map { Self.normalizedSize($0.sizeLabel) })
+        var seen = Set<String>()
+        var result: [(size: String, project: Project)] = []
+        for item in activeProjectToolSizes where !owned.contains(Self.normalizedSize(item.size)) {
+            let key = Self.normalizedSize(item.size)
+            if seen.insert(key).inserted {
+                result.append((item.size, item.project))
+            }
+        }
+        return result
     }
 
     func deleteWishlistItem(_ item: WishlistItem) {

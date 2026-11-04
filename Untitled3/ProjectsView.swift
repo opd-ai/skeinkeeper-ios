@@ -48,6 +48,15 @@ struct ProjectsView: View {
                     }
                     .accessibilityLabel("Row counter")
                 }
+                ToolbarItem(placement: .topBarLeading) {
+                    NavigationLink {
+                        NeedlesHooksView(store: store)
+                    } label: {
+                        Image(systemName: "circle.dotted")
+                            .foregroundStyle(Theme.teal)
+                    }
+                    .accessibilityLabel("Needles and hooks")
+                }
                 ToolbarItem(placement: .topBarTrailing) {
                     Button {
                         showAdd = true

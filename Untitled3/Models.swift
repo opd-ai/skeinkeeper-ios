@@ -335,3 +335,36 @@ struct WishlistItem: Identifiable, Codable, Equatable {
         YarnColorPreset.preset(named: colorName)
     }
 }
+
+// MARK: - Tools
+
+/// A knitting needle or crochet hook in the user's needle case.
+struct ToolItem: Identifiable, Codable, Equatable {
+    enum Kind: String, Codable, CaseIterable, Identifiable {
+        case straight = "Straight"
+        case circular = "Circular"
+        case dpn = "DPN"
+        case hook = "Hook"
+
+        var id: String { rawValue }
+    }
+
+    var id: UUID = UUID()
+    /// Size as the user entered it: "3.5 mm", "US 7" or a custom label.
+    var sizeLabel: String = ""
+    var kind: Kind = .straight
+    var material: String = ""
+    var lengthCm: Double?
+    var isInUse: Bool = false
+    var dateAdded: Date = Date()
+
+    /// The caption under the size, e.g. "Circular · 80 cm · Birch".
+    var detailLine: String {
+        var parts: [String] = [kind.rawValue]
+        if let length = lengthCm, length > 0 {
+            parts.append(YarnEntry.formatAmount(length) + " cm")
+        }
+        if !material.isEmpty { parts.append(material) }
+        return parts.joined(separator: " · ")
+    }
+}
