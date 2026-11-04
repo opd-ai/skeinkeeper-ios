@@ -13,6 +13,8 @@ import SwiftUI
 struct YearInStitchesView: View {
     @ObservedObject var store: StashStore
     @State private var selectedYear: Int
+    @State private var shareURL: URL?
+    @State private var showShareSheet = false
 
     init(store: StashStore) {
         self.store = store
@@ -114,6 +116,22 @@ struct YearInStitchesView: View {
         .scrollContentBackground(.hidden)
         .navigationTitle("Year in stitches")
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .primaryAction) {
+                Button {
+                    renderShareCard()
+                } label: {
+                    Image(systemName: "square.and.arrow.up")
+                }
+                .disabled(yearProjects.isEmpty)
+                .accessibilityLabel("Share year in stitches")
+            }
+        }
+        .sheet(isPresented: $showShareSheet) {
+            if let shareURL {
+                ShareSheet(items: [shareURL])
+            }
+        }
     }
 
     // MARK: Sections
@@ -321,6 +339,223 @@ struct YearInStitchesView: View {
         Label(text, systemImage: icon)
             .font(.headline)
             .foregroundStyle(Theme.ink)
+    }
+
+    private func familyColor(_ family: String) -> Color {
+        YarnColorPreset.all.first { $0.family == family }?.color ?? Theme.muted
+    }
+
+    // MARK: Sharing
+
+    /// Renders the chosen year's wrap-up as a shareable image card and
+    /// opens the standard share sheet with it.
+    @MainActor
+    private func renderShareCard() {
+        let renderer = ImageRenderer(
+            content: YearShareCardView(
+                year: selectedYear,
+                projects: yearProjects,
+                usedGrams: yearUsedGrams,
+                mostKnitWeight: mostKnitWeight,
+                dominantFamily: dominantFamily,
+                leftoversCount: leftoversCreatedCount,
+                store: store
+            )
+            .frame(width: 390)
+            .tint(Theme.teal)
+        )
+        renderer.scale = 3
+
+        guard let image = renderer.uiImage, let data = image.pngData() else { return }
+        let url = FileManager.default.temporaryDirectory
+            .appendingPathComponent("Year in stitches \(selectedYear).png")
+        do {
+            try data.write(to: url)
+        } catch {
+            return
+        }
+        shareURL = url
+        showShareSheet = true
+    }
+}
+
+// MARK: - Share sheet
+
+/// A thin wrapper around the standard system share sheet.
+struct ShareSheet: UIViewControllerRepresentable {
+    let items: [Any]
+
+    func makeUIViewController(context: Context) -> UIActivityViewController {
+        UIActivityViewController(activityItems: items, applicationActivities: nil)
+    }
+
+    func updateUIViewController(_ uiViewController: UIActivityViewController, context: Context) {}
+}
+
+// MARK: - Shareable year card
+
+/// The year in stitches wrap-up laid out as a static image card in the
+/// app's cream, teal and terracotta style.
+struct YearShareCardView: View {
+    let year: Int
+    let projects: [Project]
+    let usedGrams: Double
+    let mostKnitWeight: YarnWeight?
+    let dominantFamily: String?
+    let leftoversCount: Int?
+    let store: StashStore
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 18) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text("YEAR IN STITCHES")
+                    .font(.caption.weight(.bold))
+                    .kerning(1.5)
+                    .foregroundStyle(Theme.teal)
+                Text("\(year)")
+                    .font(.system(size: 44, weight: .bold, design: .serif))
+                    .foregroundStyle(Theme.ink)
+            }
+
+            HStack(alignment: .firstTextBaseline) {
+                Text(gramText(usedGrams))
+                    .font(.system(size: 32, weight: .bold, design: .serif))
+                    .foregroundStyle(Theme.teal)
+                Spacer(minLength: 8)
+                Text("across \(projects.count) finished \(projects.count == 1 ? "project" : "projects")")
+                    .font(.subheadline)
+                    .foregroundStyle(Theme.muted)
+                    .multilineTextAlignment(.trailing)
+            }
+
+            shareRow(label: "Most-knit weight", value: mostKnitWeight?.rawValue ?? "—", valueColor: Theme.teal)
+            if let family = dominantFamily {
+                HStack(spacing: 10) {
+                    Text("Dominant color family")
+                        .font(.subheadline)
+                        .foregroundStyle(Theme.ink)
+                    Spacer(minLength: 0)
+                    Circle()
+                        .fill(familyColor(family))
+                        .frame(width: 12, height: 12)
+                        .overlay(Circle().strokeBorder(.white, lineWidth: 1.5))
+                    Text(family)
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(Theme.teal)
+                }
+            }
+            shareRow(label: "Leftovers created", value: leftoversCount.map { "\($0)" } ?? "—", valueColor: Theme.terracotta)
+
+            Divider()
+
+            ForEach(projects) { project in
+                projectRow(project)
+            }
+
+            Divider()
+
+            Text("Skeinkeeper · All figures are user-entered estimates.")
+                .font(.caption2)
+                .foregroundStyle(Theme.muted)
+        }
+        .padding(20)
+        .background(Theme.cream)
+    }
+
+    private func shareRow(label: String, value: String, valueColor: Color) -> some View {
+        HStack {
+            Text(label)
+                .font(.subheadline)
+                .foregroundStyle(Theme.ink)
+            Spacer(minLength: 0)
+            Text(value)
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(valueColor)
+        }
+    }
+
+    private func projectRow(_ project: Project) -> some View {
+        HStack(spacing: 12) {
+            swatches(for: project)
+
+            VStack(alignment: .leading, spacing: 2) {
+                Text(project.name.isEmpty ? "Untitled project" : project.name)
+                    .font(.system(.subheadline, design: .serif).weight(.semibold))
+                    .foregroundStyle(Theme.ink)
+                    .lineLimit(1)
+                Text(dateText(project.finishedDate))
+                    .font(.caption2)
+                    .foregroundStyle(Theme.muted)
+            }
+
+            Spacer(minLength: 0)
+
+            Text(gramText(projectGrams(project)))
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(Theme.teal)
+        }
+    }
+
+    @ViewBuilder
+    private func swatches(for project: Project) -> some View {
+        if let name = project.photoFiles?.first, let image = store.loadImage(name) {
+            Image(uiImage: image)
+                .resizable()
+                .scaledToFill()
+                .frame(width: 44, height: 44)
+                .clipShape(RoundedRectangle(cornerRadius: 10))
+                .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(.white, lineWidth: 1.5))
+        } else {
+            swatchDots(project)
+        }
+    }
+
+    private func swatchDots(_ project: Project) -> some View {
+        var seen: Set<String> = []
+        let colors = (project.consumed ?? []).compactMap { item -> Color? in
+            guard let preset = YarnColorPreset.preset(named: item.colorName),
+                  seen.insert(item.colorName).inserted else { return nil }
+            return preset.color
+        }
+        let shown = Array(colors.prefix(3))
+
+        return Group {
+            if shown.isEmpty {
+                Image(systemName: "circle.dashed")
+                    .font(.title3)
+                    .foregroundStyle(Theme.muted)
+                    .frame(width: 44, height: 44)
+            } else {
+                ZStack {
+                    ForEach(Array(shown.enumerated()), id: \.offset) { index, color in
+                        Circle()
+                            .fill(color)
+                            .frame(width: 26, height: 26)
+                            .overlay(Circle().strokeBorder(.white, lineWidth: 2))
+                            .offset(x: CGFloat(index) * 10 - CGFloat(shown.count - 1) * 5)
+                    }
+                }
+                .frame(width: 44, height: 44)
+            }
+        }
+    }
+
+    private func projectGrams(_ project: Project) -> Double {
+        (project.consumed ?? []).reduce(0.0) { $0 + StashStore.grams(of: $1) }
+    }
+
+    private func dateText(_ date: Date?) -> String {
+        guard let date else { return "" }
+        let formatter = DateFormatter()
+        formatter.dateStyle = .medium
+        formatter.timeStyle = .none
+        return formatter.string(from: date)
+    }
+
+    private func gramText(_ grams: Double) -> String {
+        grams >= 1000
+            ? String(format: "%.2f kg", grams / 1000)
+            : String(format: "%.0f g", grams)
     }
 
     private func familyColor(_ family: String) -> Color {
