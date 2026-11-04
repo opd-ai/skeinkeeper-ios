@@ -241,6 +241,10 @@ struct YarnDetailView: View {
                 Divider()
                 factRow("Location", value: location)
             }
+            if let price = entry.formattedPrice {
+                Divider()
+                factRow("Price paid", value: price)
+            }
             Divider()
             colorRow(for: entry)
             if !entry.photoFiles.isEmpty && entry.photoFiles.count > 1 {

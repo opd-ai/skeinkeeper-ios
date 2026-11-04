@@ -393,6 +393,11 @@ struct YarnEntry: Identifiable, Codable, Equatable {
     var collectionName: String?
     /// Optional storage location (e.g. "Box 2 — closet shelf").
     var location: String?
+    /// Optional price paid for this entry, in the chosen currency symbol;
+    /// nil means no price was recorded.
+    var pricePaid: Double?
+    /// The currency symbol shown with the price (e.g. "$").
+    var currencySymbol: String?
     /// Reminder bookkeeping for the current low episode. Optional so older
     /// stash files (without these keys) still decode.
     var lowReminderFired: Bool?
@@ -430,6 +435,22 @@ struct YarnEntry: Identifiable, Codable, Equatable {
         unit.family == .weight
             ? unit.convert(100, to: unit)
             : unit.convert(weight.metersPer100g, to: unit)
+    }
+
+    /// Price text, e.g. "$18.50"; nil when no price is recorded.
+    var formattedPrice: String? {
+        guard let pricePaid else { return nil }
+        return (currencySymbol ?? "$") + String(format: "%.2f", pricePaid)
+    }
+
+    /// What this entry is worth now: the price paid scaled by how many
+    /// full-skein equivalents the entered amount holds. nil when no price
+    /// is recorded.
+    var stashValue: Double? {
+        guard let pricePaid else { return nil }
+        let skein = freshSkeinAmount
+        guard skein > 0 else { return pricePaid }
+        return pricePaid * max(0, amount / skein)
     }
 
     /// Approximate meters an amount in the given unit represents for this

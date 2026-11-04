@@ -138,6 +138,7 @@ struct InsightsView: View {
                 } else {
                     weightCard
                     goalCard
+                    stashValueCard
                     colorCard
                     if !collectionStats.isEmpty {
                         collectionCard
@@ -317,6 +318,74 @@ struct InsightsView: View {
                 .font(.caption2)
                 .foregroundStyle(Theme.muted)
         }
+    }
+
+    // MARK: Stash value
+
+    /// Value totals per currency symbol: each priced entry counts its price
+    /// scaled by how many full-skein equivalents it currently holds.
+    private var stashValueBuckets: [(symbol: String, total: Double)] {
+        var buckets: [String: Double] = [:]
+        for entry in entries {
+            guard let value = entry.stashValue else { continue }
+            buckets[entry.currencySymbol ?? "$", default: 0] += value
+        }
+        return buckets
+            .map { (symbol: $0.key, total: $0.value) }
+            .sorted { $0.total > $1.total }
+    }
+
+    private var pricedEntryCount: Int {
+        entries.filter { $0.pricePaid != nil }.count
+    }
+
+    private var stashValueCard: some View {
+        let buckets = stashValueBuckets
+        return card {
+            cardTitle("Stash value", icon: "banknote")
+
+            if buckets.isEmpty {
+                Text("Add a price paid to your entries to see what your stash is worth.")
+                    .font(.subheadline)
+                    .foregroundStyle(Theme.muted)
+            } else if buckets.count == 1, let only = buckets.first {
+                Text(Self.moneyText(only.total, symbol: only.symbol))
+                    .font(.system(.title2, design: .serif).weight(.bold))
+                    .foregroundStyle(Theme.teal)
+                Text(valueBasisText)
+                    .font(.caption2)
+                    .foregroundStyle(Theme.muted)
+            } else {
+                ForEach(buckets, id: \.symbol) { bucket in
+                    HStack {
+                        Text(bucket.symbol)
+                            .font(.subheadline.weight(.bold))
+                            .foregroundStyle(Theme.ink)
+                        Spacer(minLength: 0)
+                        Text(Self.moneyText(bucket.total, symbol: bucket.symbol))
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(Theme.teal)
+                    }
+                }
+                Text(valueBasisText)
+                    .font(.caption2)
+                    .foregroundStyle(Theme.muted)
+            }
+
+            Text("All figures are user-entered estimates.")
+                .font(.caption2)
+                .foregroundStyle(Theme.muted)
+        }
+    }
+
+    private var valueBasisText: String {
+        let priced = pricedEntryCount
+        let unit = entries.count == 1 ? "entry" : "entries"
+        return "From the price paid for each entry, scaled by how much remains compared with a fresh full skein. \(priced) of \(entries.count) \(unit) priced."
+    }
+
+    private static func moneyText(_ value: Double, symbol: String) -> String {
+        symbol + String(format: "%.2f", value)
     }
 
     private var fiberCard: some View {

@@ -25,6 +25,8 @@ struct YarnEditView: View {
     @State private var collectionChoice: String?
     @State private var newCollectionName = ""
     @State private var location = ""
+    @State private var priceText = ""
+    @State private var currencySymbol = "$"
     @State private var photoFiles: [String] = []
     @State private var removedPhotoFiles: [String] = []
     @State private var pickerItems: [PhotosPickerItem] = []
@@ -55,6 +57,7 @@ struct YarnEditView: View {
         NavigationStack {
             Form {
                 detailsSection
+                priceSection
                 colorSection
                 amountSection
                 lowReminderSection
@@ -141,8 +144,31 @@ struct YarnEditView: View {
         }
     }
 
-    /// The picker tag that reveals the "new collection" text field.
+    /// The tag that reveals the "new collection" text field.
     private static let newCollectionSentinel = "__new__"
+
+    /// Currency symbols offered with the price paid.
+    private static let currencySymbols = ["$", "€", "£", "¥", "₹", "kr"]
+
+    private var priceSection: some View {
+        Section {
+            HStack(spacing: 8) {
+                TextField("Price paid (optional)", text: $priceText)
+                    .keyboardType(.decimalPad)
+                Spacer(minLength: 8)
+                Picker("Currency", selection: $currencySymbol) {
+                    ForEach(Self.currencySymbols, id: \.self) { symbol in
+                        Text(symbol).tag(symbol)
+                    }
+                }
+                .pickerStyle(.menu)
+            }
+        } header: {
+            Text("Price paid")
+        } footer: {
+            Text("What you paid for this entry. The Insights dashboard scales it by how much remains to estimate the stash's total value.")
+        }
+    }
 
     private var colorSection: some View {
         Section("Color") {
@@ -310,6 +336,12 @@ struct YarnEditView: View {
         collectionChoice = entry.collectionName
         newCollectionName = ""
         location = entry.location ?? ""
+        if let price = entry.pricePaid {
+            priceText = String(format: "%.2f", price)
+        } else {
+            priceText = ""
+        }
+        currencySymbol = entry.currencySymbol ?? "$"
         photoFiles = entry.photoFiles
         loadedExisting = true
     }
@@ -369,6 +401,14 @@ struct YarnEditView: View {
             : collectionChoice
         let trimmedLocation = location.trimmingCharacters(in: .whitespaces)
         entry.location = trimmedLocation.isEmpty ? nil : trimmedLocation
+        let trimmedPrice = priceText.trimmingCharacters(in: .whitespaces)
+        if let value = Double(trimmedPrice.replacingOccurrences(of: ",", with: ".")), value >= 0 {
+            entry.pricePaid = value
+            entry.currencySymbol = currencySymbol
+        } else {
+            entry.pricePaid = nil
+            entry.currencySymbol = nil
+        }
         entry.photoFiles = photoFiles
 
         if isUnstoredDraft {

@@ -860,7 +860,7 @@ final class StashStore: ObservableObject {
         let addedFormatter = DateFormatter()
         addedFormatter.dateFormat = "yyyy-MM-dd"
 
-        var rows: [String] = ["Name,Weight,Custom weight,Fiber,Color,Amount,Unit,Leftover,Notes,Added"]
+        var rows: [String] = ["Name,Weight,Custom weight,Fiber,Color,Amount,Unit,Leftover,Price,Currency,Notes,Added"]
         for entry in entries {
             let fields = [
                 entry.name,
@@ -871,6 +871,8 @@ final class StashStore: ObservableObject {
                 YarnEntry.formatAmount(entry.amount),
                 entry.unit.rawValue,
                 entry.isLeftover ? "yes" : "no",
+                entry.pricePaid.map { String(format: "%.2f", $0) } ?? "",
+                entry.currencySymbol ?? "",
                 entry.notes,
                 addedFormatter.string(from: entry.dateAdded)
             ]
