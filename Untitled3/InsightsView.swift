@@ -129,6 +129,7 @@ struct InsightsView: View {
 
                 if !finishedProjects.isEmpty {
                     historyCard
+                    yearsCard
                 }
 
                 if entries.isEmpty {
@@ -462,6 +463,77 @@ struct InsightsView: View {
                 }
             }
         }
+    }
+
+    // MARK: Across the years
+
+    /// Grams of yarn used per year, grouped from the finished projects'
+    /// consumed records.
+    private var yearGrams: [(year: Int, grams: Double)] {
+        let calendar = Calendar.current
+        var buckets: [Int: Double] = [:]
+        for project in finishedProjects {
+            let year = calendar.component(.year, from: project.finishedDate ?? project.dateCreated)
+            let grams = (project.consumed ?? []).reduce(0.0) { $0 + StashStore.grams(of: $1) }
+            buckets[year, default: 0] += grams
+        }
+        return buckets.keys.sorted().map { (year: $0, grams: buckets[$0] ?? 0) }
+    }
+
+    /// The year with the most yarn used; the earliest wins on ties.
+    private var bestYear: (year: Int, grams: Double)? {
+        var best: (year: Int, grams: Double)? = nil
+        for stat in yearGrams where stat.grams > 0 {
+            if best == nil || stat.grams > best!.grams {
+                best = stat
+            }
+        }
+        return best
+    }
+
+    private var yearsCard: some View {
+        card {
+            cardTitle("Across the years", icon: "chart.bar")
+            yearBars
+            if let best = bestYear {
+                Label("Best year: \(best.year) · \(gramText(best.grams)) used", systemImage: "star")
+                    .font(.caption)
+                    .foregroundStyle(Theme.ink)
+            } else {
+                Text("Finish projects with recorded yarn to see which year used the most.")
+                    .font(.caption2)
+                    .foregroundStyle(Theme.muted)
+            }
+            Text("All figures are user-entered estimates.")
+                .font(.caption2)
+                .foregroundStyle(Theme.muted)
+        }
+    }
+
+    private var yearBars: some View {
+        let stats = yearGrams
+        let currentYear = Calendar.current.component(.year, from: Date())
+        let maxGrams = stats.map(\.grams).max() ?? 0
+        return HStack(alignment: .bottom, spacing: 8) {
+            ForEach(stats, id: \.year) { stat in
+                VStack(spacing: 4) {
+                    Text(gramText(stat.grams))
+                        .font(.caption2)
+                        .foregroundStyle(Theme.muted)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.6)
+                    RoundedRectangle(cornerRadius: 5)
+                        .fill(stat.year == currentYear ? Theme.teal : Theme.tealSoft)
+                        .frame(height: max(4, 108 * (maxGrams > 0 ? stat.grams / maxGrams : 0)))
+                        .frame(maxWidth: .infinity)
+                    Text(String(stat.year))
+                        .font(.caption2.weight(.medium))
+                        .foregroundStyle(stat.year == currentYear ? Theme.teal : Theme.muted)
+                }
+                .frame(maxWidth: .infinity)
+            }
+        }
+        .frame(height: 158, alignment: .bottom)
     }
 
     private func historyRow(_ project: Project) -> some View {
