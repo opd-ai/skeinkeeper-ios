@@ -503,6 +503,43 @@ final class StashStore: ObservableObject {
         updateProject(updated)
     }
 
+    // MARK: Striping plan
+
+    /// Approximate meters still free in an entry, converting weight
+    /// amounts through the yarn weight class's typical meters per 100 g.
+    func availableMeters(for entry: YarnEntry) -> Double {
+        let available = availableAmount(for: entry)
+        if entry.unit.family == .length {
+            return available * entry.unit.factorToBase
+        }
+        let grams = available * entry.unit.factorToBase
+        return grams / entry.weight.metersPer100g * 100
+    }
+
+    /// Adds a stripe color (a stash entry) to the end of a project's plan.
+    func addStripe(entryID: UUID, for projectID: UUID) {
+        guard var project = project(id: projectID), entry(id: entryID) != nil else { return }
+        let stop = StripeStop(entryID: entryID)
+        project.stripes = (project.stripes ?? []) + [stop]
+        updateProject(project)
+    }
+
+    /// Updates one stripe stop (stripe count or per-stripe amount).
+    func updateStripe(_ stop: StripeStop, for projectID: UUID) {
+        guard var project = project(id: projectID), var stripes = project.stripes,
+              let index = stripes.firstIndex(where: { $0.id == stop.id }) else { return }
+        stripes[index] = stop
+        project.stripes = stripes
+        updateProject(project)
+    }
+
+    /// Removes a stripe stop from a project's plan.
+    func deleteStripe(_ stop: StripeStop, for projectID: UUID) {
+        guard var project = project(id: projectID) else { return }
+        project.stripes = (project.stripes ?? []).filter { $0.id != stop.id }
+        updateProject(project)
+    }
+
     // MARK: Usage history
 
     /// Finished projects, newest first.

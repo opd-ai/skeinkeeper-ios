@@ -174,6 +174,21 @@ struct Project: Identifiable, Codable, Equatable {
     var progressPercent: Double?
     /// Project photo gallery, stored like yarn photos in the shared photo folder. nil for older projects.
     var photoFiles: [String]?
+    /// Striping plan for colorwork: colors in order with stripe counts. nil for older projects.
+    var stripes: [StripeStop]?
+}
+
+// MARK: - Striping plan
+
+/// One color band group in a project's striping plan: a stash entry worked for a number of stripes.
+struct StripeStop: Identifiable, Codable, Equatable {
+    var id: UUID = UUID()
+    /// The stash entry (or leftover) this color comes from.
+    var entryID: UUID
+    /// How many stripes this color is worked for.
+    var stripeCount: Int = 1
+    /// Amount of yarn per stripe, in the entry's own unit.
+    var amountPerStripe: Double = 0
 }
 
 // MARK: - Planned items & yardage estimation
@@ -312,6 +327,17 @@ struct YarnEntry: Identifiable, Codable, Equatable {
         unit.family == .weight
             ? unit.convert(100, to: unit)
             : unit.convert(weight.metersPer100g, to: unit)
+    }
+
+    /// Approximate meters an amount in the given unit represents for this
+    /// yarn weight. Length units convert directly; weight units go through
+    /// the weight class's typical meters per 100 g.
+    func meters(of amount: Double, in unit: AmountUnit) -> Double {
+        if unit.family == .length {
+            return amount * unit.factorToBase
+        }
+        let grams = amount * unit.factorToBase
+        return grams / weight.metersPer100g * 100
     }
 }
 // MARK: - Wishlist

@@ -63,6 +63,7 @@ struct ProjectDetailView: View {
             VStack(alignment: .leading, spacing: 16) {
                 headerCard(for: project)
                 planningSection(for: project)
+                stripingPlannerLink(for: project)
                 gallerySection(for: project)
                 reservedSection(for: project)
                 if !project.isFinished {
@@ -216,6 +217,34 @@ struct ProjectDetailView: View {
                 }
             }
         }
+    }
+
+    private func stripingPlannerLink(for project: Project) -> some View {
+        NavigationLink {
+            StripingPlannerView(projectID: project.id, store: store)
+        } label: {
+            HStack(spacing: 10) {
+                Image(systemName: "paintpalette")
+                    .font(.title3)
+                    .foregroundStyle(Theme.teal)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Striping planner")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(Theme.ink)
+                    Text("Stack color bands for colorwork")
+                        .font(.caption2)
+                        .foregroundStyle(Theme.muted)
+                }
+                Spacer()
+                Image(systemName: "chevron.right")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(Theme.muted)
+            }
+            .padding(14)
+            .background(RoundedRectangle(cornerRadius: 16).fill(Theme.card))
+            .shadow(color: .black.opacity(0.05), radius: 5, y: 2)
+        }
+        .buttonStyle(.plain)
     }
 
     private func gallerySection(for project: Project) -> some View {
