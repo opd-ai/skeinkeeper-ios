@@ -16,6 +16,8 @@
 	<string>1</string>
 	<key>NSCameraUsageDescription</key>
 	<string>Skeinkeeper uses the camera to photograph yarn skeins, labels and dye lots for your stash.</string>
+	<key>NSFaceIDUsageDescription</key>
+	<string>Skeinkeeper uses Face ID to keep your stash private when the privacy lock is on.</string>
 	<key>CFBundleURLTypes</key>
 	<array>
 		<dict>

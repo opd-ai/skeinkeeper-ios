@@ -658,9 +658,9 @@
           "title" : "App lock"
         }
       ],
-      "status" : "in_progress",
+      "status" : "done",
       "title" : "Lock Skeinkeeper behind Face ID",
-      "updatedAt" : "2026-11-04T20:11:31Z"
+      "updatedAt" : "2026-11-04T20:13:25Z"
     },
     {
       "createdAt" : "2026-11-04T19:55:14Z",

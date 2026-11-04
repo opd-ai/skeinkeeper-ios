@@ -9,6 +9,7 @@ import SwiftUI
 /// settings (enable toggle and the app-wide default threshold).
 struct LowStockView: View {
     @Environment(\.dismiss) private var dismiss
+    @EnvironmentObject private var lock: AppLockController
     @ObservedObject var store: StashStore
 
     var body: some View {
@@ -28,6 +29,7 @@ struct LowStockView: View {
                     }
 
                     settingsCard
+                    privacyCard
                 }
                 .padding(.horizontal, 16)
                 .padding(.top, 8)
@@ -109,6 +111,42 @@ struct LowStockView: View {
 
     // MARK: Settings
 
+    private var privacyCard: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Text("Privacy")
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(Theme.ink)
+
+            Toggle(isOn: Binding(
+                get: { lock.isEnabled },
+                set: { enabled in
+                    if enabled {
+                        lock.requestEnable()
+                    } else {
+                        lock.disable()
+                    }
+                }
+            )) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Lock Skeinkeeper")
+                        .font(.subheadline)
+                    Text("Ask for Face ID whenever the app opens or returns from the background. Your device passcode works as a fallback.")
+                        .font(.caption)
+                        .foregroundStyle(Theme.muted)
+                }
+            }
+
+            if let message = lock.settingsMessage {
+                Text(message)
+                    .font(.caption)
+                    .foregroundStyle(Theme.terracotta)
+            }
+        }
+        .padding(16)
+        .background(RoundedRectangle(cornerRadius: 20).fill(Theme.card))
+        .shadow(color: .black.opacity(0.05), radius: 5, y: 2)
+    }
+
     private var settingsCard: some View {
         VStack(alignment: .leading, spacing: 14) {
             Text("Reminder settings")
@@ -181,4 +219,5 @@ struct LowStockView: View {
 
 #Preview {
     LowStockView(store: StashStore())
+        .environmentObject(AppLockController())
 }
