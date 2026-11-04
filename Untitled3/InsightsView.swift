@@ -133,6 +133,8 @@ struct InsightsView: View {
                     benchCard
                 }
 
+                momentumCard
+
                 if entries.isEmpty {
                     emptyState
                 } else {
@@ -533,6 +535,109 @@ struct InsightsView: View {
                 }
             }
         }
+    }
+
+    // MARK: Stash-down momentum
+
+    /// Whether any finished project recorded the yarn it consumed.
+    private var hasConsumedRecords: Bool {
+        finishedProjects.contains { !($0.consumed ?? []).isEmpty }
+    }
+
+    /// Grams of yarn consumed in the rolling 30-day window that ends
+    /// `daysAgo` days before today (0 = the last 30 days, 30 = the
+    /// 30 days before that).
+    private func gramsUsed(daysAgo: Int) -> Double {
+        let calendar = Calendar.current
+        let now = Date()
+        guard let end = calendar.date(byAdding: .day, value: -daysAgo, to: now),
+              let start = calendar.date(byAdding: .day, value: -30, to: end) else { return 0 }
+        var total = 0.0
+        for project in finishedProjects {
+            for item in project.consumed ?? [] where item.date > start && item.date <= end {
+                total += StashStore.grams(of: item)
+            }
+        }
+        return total
+    }
+
+    private var last30Grams: Double { gramsUsed(daysAgo: 0) }
+
+    private var previous30Grams: Double { gramsUsed(daysAgo: 30) }
+
+    /// One line calling out the difference between the two windows.
+    private var momentumDifferenceText: String {
+        let difference = last30Grams - previous30Grams
+        if last30Grams < 1 && previous30Grams < 1 {
+            return "No yarn recorded in the last two months."
+        }
+        if abs(difference) < 1 {
+            return "You used about the same as the month before."
+        }
+        let grams = gramText(Double(abs(difference).rounded()))
+        return difference > 0
+            ? "You used \(grams) more than last month."
+            : "You used \(grams) less than last month."
+    }
+
+    private var momentumCard: some View {
+        card {
+            cardTitle("Stash-down momentum", icon: "chart.line.downtrend.xyaxis")
+
+            if hasConsumedRecords {
+                momentumBars
+                Text(momentumDifferenceText)
+                    .font(.caption.weight(.medium))
+                    .foregroundStyle(Theme.ink)
+            } else {
+                Text("Finish a project and record its yarn to see how fast your stash is shrinking.")
+                    .font(.subheadline)
+                    .foregroundStyle(Theme.muted)
+            }
+
+            Text("All figures are user-entered estimates.")
+                .font(.caption2)
+                .foregroundStyle(Theme.muted)
+        }
+    }
+
+    private var momentumBars: some View {
+        let last = last30Grams
+        let previous = previous30Grams
+        let maxGrams = max(last, previous)
+        return HStack(alignment: .bottom, spacing: 8) {
+            momentumBar(
+                label: "Last 30 days",
+                grams: last,
+                fraction: maxGrams > 0 ? last / maxGrams : 0,
+                color: Theme.teal
+            )
+            momentumBar(
+                label: "Previous 30 days",
+                grams: previous,
+                fraction: maxGrams > 0 ? previous / maxGrams : 0,
+                color: Theme.tealSoft
+            )
+        }
+        .frame(height: 120, alignment: .bottom)
+    }
+
+    private func momentumBar(label: String, grams: Double, fraction: Double, color: Color) -> some View {
+        VStack(spacing: 4) {
+            Text(gramText(grams))
+                .font(.caption2)
+                .foregroundStyle(Theme.muted)
+                .lineLimit(1)
+                .minimumScaleFactor(0.6)
+            RoundedRectangle(cornerRadius: 5)
+                .fill(color)
+                .frame(height: max(4, 88 * fraction))
+                .frame(maxWidth: .infinity)
+            Text(label)
+                .font(.caption2.weight(.medium))
+                .foregroundStyle(Theme.muted)
+        }
+        .frame(maxWidth: .infinity)
     }
 
     // MARK: Across the years
