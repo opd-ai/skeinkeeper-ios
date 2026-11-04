@@ -164,6 +164,13 @@ struct StashHomeView: View {
                             .foregroundStyle(Theme.teal)
                     }
                     .accessibilityLabel("Remnant shelf")
+                    NavigationLink {
+                        HeldDoubleView(store: store)
+                    } label: {
+                        Image(systemName: "arrow.triangle.merge")
+                            .foregroundStyle(Theme.teal)
+                    }
+                    .accessibilityLabel("Held double")
                 }
                 ToolbarItemGroup(placement: .topBarTrailing) {
                     Button {
