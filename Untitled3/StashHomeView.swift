@@ -14,6 +14,7 @@ struct StashHomeView: View {
     @State private var filterFiber: String?
     @State private var filterFamily: String?
     @State private var filterLot: String?
+    @State private var filterBrand: String?
     @State private var filterCollection: String?
     @State private var filterLocation: String?
     @State private var filterFavoritesOnly = false
@@ -58,9 +59,19 @@ struct StashHomeView: View {
             .compactMap { seen.insert($0.lowercased()).inserted ? $0 : nil }
     }
 
+    private var brandOptions: [String] {
+        var seen: Set<String> = []
+        return store.entries
+            .compactMap { entry -> String? in
+                guard let brand = entry.brand, !brand.isEmpty else { return nil }
+                return seen.insert(brand.lowercased()).inserted ? brand : nil
+            }
+            .sorted()
+    }
+
     private var hasActiveFilters: Bool {
         filterWeight != nil || filterFiber != nil || filterFamily != nil || filterLot != nil
-            || filterCollection != nil || filterLocation != nil || filterFavoritesOnly
+            || filterBrand != nil || filterCollection != nil || filterLocation != nil || filterFavoritesOnly
             || (showAmountFilter && !(minAmountText.isEmpty || Double(minAmountText) == 0))
     }
 
@@ -82,6 +93,8 @@ struct StashHomeView: View {
                 if let fiber = filterFiber, entry.fiber.lowercased() != fiber.lowercased() { return false }
                 if let family = filterFamily, entry.colorFamily != family { return false }
                 if let lot = filterLot, entry.dyeLot?.lowercased() != lot.lowercased() { return false }
+                if let brand = filterBrand,
+                   entry.brand?.lowercased() != brand.lowercased() { return false }
                 if let collection = filterCollection,
                    entry.collectionName?.lowercased() != collection.lowercased() { return false }
                 if let location = filterLocation,
@@ -367,6 +380,20 @@ struct StashHomeView: View {
                     }
 
                     filterMenu(
+                        title: filterBrand ?? "Brand",
+                        icon: "seal",
+                        isActive: filterBrand != nil
+                    ) {
+                        Picker("Brand", selection: $filterBrand) {
+                            Text("Any brand").tag(String?.none)
+                            ForEach(brandOptions, id: \.self) { brand in
+                                Text(brand).tag(String?.some(brand))
+                            }
+                        }
+                        .pickerStyle(.inline)
+                    }
+
+                    filterMenu(
                         title: filterCollection ?? "Collection",
                         icon: "folder",
                         isActive: filterCollection != nil
@@ -432,6 +459,7 @@ struct StashHomeView: View {
                                 filterFiber = nil
                                 filterFamily = nil
                                 filterLot = nil
+                                filterBrand = nil
                                 filterCollection = nil
                                 filterLocation = nil
                                 filterFavoritesOnly = false

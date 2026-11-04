@@ -152,6 +152,12 @@ struct YarnDetailView: View {
                     .font(.subheadline)
                     .foregroundStyle(Theme.muted)
             }
+            if let brand = entry.brand, !brand.isEmpty {
+                Label(brand, systemImage: "seal")
+                    .font(.caption2)
+                    .foregroundStyle(Theme.muted)
+                    .lineLimit(1)
+            }
             Label(Self.addedText(entry.dateAdded), systemImage: "calendar")
                 .font(.caption2)
                 .foregroundStyle(Theme.muted)

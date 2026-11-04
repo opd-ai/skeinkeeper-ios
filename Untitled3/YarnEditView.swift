@@ -12,6 +12,7 @@ struct YarnEditView: View {
     let existing: YarnEntry?
 
     @State private var name = ""
+    @State private var brand = ""
     @State private var weight: YarnWeight = .worsted
     @State private var customWeight = ""
     @State private var fiber = ""
@@ -108,6 +109,8 @@ struct YarnEditView: View {
     private var detailsSection: some View {
         Section("Details") {
             TextField("Yarn name (e.g. Malabrigo Ríos)", text: $name)
+
+            TextField("Brand (optional, e.g. Brooklyn Tweed)", text: $brand)
 
             Picker("Weight", selection: $weight) {
                 ForEach(YarnWeight.allCases) { weight in
@@ -326,6 +329,7 @@ struct YarnEditView: View {
             return
         }
         name = entry.name
+        brand = entry.brand ?? ""
         weight = entry.weight
         customWeight = entry.customWeight
         fiber = entry.fiber
@@ -388,6 +392,8 @@ struct YarnEditView: View {
         guard let amount = amountValue else { return }
         var entry = existing ?? YarnEntry()
         entry.name = name.trimmingCharacters(in: .whitespaces)
+        let trimmedBrand = brand.trimmingCharacters(in: .whitespaces)
+        entry.brand = trimmedBrand.isEmpty ? nil : trimmedBrand
         entry.weight = weight
         entry.customWeight = customWeight
         entry.fiber = fiber.trimmingCharacters(in: .whitespaces)

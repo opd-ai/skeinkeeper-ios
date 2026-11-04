@@ -425,6 +425,10 @@ struct YarnEntry: Identifiable, Codable, Equatable {
     var customWeight: String = ""
     var fiber: String = ""
     var dyeLot: String?
+    /// Optional brand or dyer (e.g. "Brooklyn Tweed"); shown as a caption on
+    /// the yarn detail, as a stash filter and in the Top brands insights card.
+    /// Optional so older stash files (without this key) still decode.
+    var brand: String?
     var colorName: String = YarnColorPreset.all[0].name
     var amount: Double = 0
     var unit: AmountUnit = .grams

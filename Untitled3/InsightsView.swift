@@ -86,6 +86,21 @@ struct InsightsView: View {
             .sorted { $0.count > $1.count || ($0.count == $1.count && $0.name < $1.name) }
     }
 
+    private var brandStats: [(name: String, count: Int, grams: Double)] {
+        var buckets: [String: (count: Int, grams: Double)] = [:]
+        var display: [String: String] = [:]
+        for entry in entries {
+            guard let brand = entry.brand, !brand.isEmpty else { continue }
+            let key = brand.lowercased()
+            buckets[key, default: (0, 0)].count += 1
+            buckets[key, default: (0, 0)].grams += Self.grams(of: entry)
+            if display[key] == nil { display[key] = brand }
+        }
+        return buckets
+            .map { (name: display[$0.key] ?? $0.key, count: $0.value.count, grams: $0.value.grams) }
+            .sorted { $0.count > $1.count || ($0.count == $1.count && $0.name < $1.name) }
+    }
+
     /// Combined grams for one entry: weight units convert directly, length
     /// units use the yarn weight's typical meters per 100 g.
     private static func grams(of entry: YarnEntry) -> Double {
@@ -144,6 +159,9 @@ struct InsightsView: View {
                     colorCard
                     if !collectionStats.isEmpty {
                         collectionCard
+                    }
+                    if !brandStats.isEmpty {
+                        brandCard
                     }
                     fiberCard
                     oldestCard
@@ -233,6 +251,30 @@ struct InsightsView: View {
                 }
             }
             Text("Collection grams include entries entered in meters or yards, converted with typical yarn averages.")
+                .font(.caption2)
+                .foregroundStyle(Theme.muted)
+        }
+    }
+
+    private var brandCard: some View {
+        card {
+            cardTitle("Top brands", icon: "seal")
+            ForEach(brandStats, id: \.name) { stat in
+                HStack(spacing: 10) {
+                    Image(systemName: "seal")
+                        .font(.caption)
+                        .foregroundStyle(Theme.teal)
+                    Text(stat.name)
+                        .font(.subheadline)
+                        .foregroundStyle(Theme.ink)
+                        .lineLimit(1)
+                    Spacer(minLength: 0)
+                    Text("\(stat.count) · \(gramText(stat.grams))")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(Theme.teal)
+                }
+            }
+            Text("Brand grams include entries entered in meters or yards, converted with typical yarn averages.")
                 .font(.caption2)
                 .foregroundStyle(Theme.muted)
         }

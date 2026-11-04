@@ -1036,10 +1036,11 @@ final class StashStore: ObservableObject {
         let addedFormatter = DateFormatter()
         addedFormatter.dateFormat = "yyyy-MM-dd"
 
-        var rows: [String] = ["Name,Weight,Custom weight,Fiber,Color,Amount,Unit,Leftover,Price,Currency,Notes,Added"]
+        var rows: [String] = ["Name,Brand,Weight,Custom weight,Fiber,Color,Amount,Unit,Leftover,Price,Currency,Notes,Added"]
         for entry in entries {
             let fields = [
                 entry.name,
+                entry.brand ?? "",
                 entry.weight.rawValue,
                 entry.customWeight,
                 entry.fiber,
