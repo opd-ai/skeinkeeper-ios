@@ -19,6 +19,7 @@ struct BackupView: View {
     @State private var showImporter = false
     @State private var pending: PendingImport?
     @State private var importMessage: String?
+    @State private var showCSVImport = false
 
     var body: some View {
         NavigationStack {
@@ -83,6 +84,24 @@ struct BackupView: View {
                         }
                     }
                     .foregroundStyle(Theme.ink)
+
+                    Button {
+                        showCSVImport = true
+                    } label: {
+                        Label {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("Import stash from spreadsheet")
+                                    .font(.body.weight(.semibold))
+                                Text("Pick a CSV (such as a Ravelry stash export), map the columns, and the rows become entries.")
+                                    .font(.caption)
+                                    .foregroundStyle(Theme.muted)
+                            }
+                        } icon: {
+                            Image(systemName: "tablecells")
+                                .foregroundStyle(Theme.teal)
+                        }
+                    }
+                    .foregroundStyle(Theme.ink)
                 }
 
                 if let importMessage {
@@ -104,6 +123,11 @@ struct BackupView: View {
                 ImportConfirmView(store: store, backup: pending.backup) { message in
                     importMessage = message
                     self.pending = nil
+                }
+            }
+            .sheet(isPresented: $showCSVImport) {
+                CSVImportFlowView(store: store) { message in
+                    importMessage = message
                 }
             }
             .fileImporter(

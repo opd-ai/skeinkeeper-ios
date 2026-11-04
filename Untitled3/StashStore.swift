@@ -999,6 +999,52 @@ final class StashStore: ObservableObject {
         return RestoreResult(entries: backup.entries.count, projects: backup.projects.count, photos: restoredPhotos)
     }
 
+    // MARK: CSV import
+
+    struct CSVImportSummary {
+        let imported: Int
+        let merged: Int
+        let skipped: [(row: Int, reason: String)]
+    }
+
+    /// Imports spreadsheet rows as stash entries. Rows are skipped with a
+    /// reason (e.g. no yarn name); rows whose yarn name, weight and color
+    /// match an entry already in the stash — or an earlier row of the same
+    /// file — merge their amount into that entry instead. Amounts merge only
+    /// within the same unit family; anything else becomes its own entry.
+    @discardableResult
+    func importCSV(_ drafts: [CSVRowDraft]) -> CSVImportSummary {
+        var imported = 0
+        var merged = 0
+        var skipped: [(row: Int, reason: String)] = []
+
+        for draft in drafts {
+            if let reason = draft.skipReason {
+                skipped.append((draft.rowNumber, reason))
+                continue
+            }
+            guard let entry = draft.entry else { continue }
+            let name = entry.name.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+            if let index = entries.firstIndex(where: {
+                $0.name.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() == name
+                    && $0.weight == entry.weight
+                    && $0.colorName == entry.colorName
+                    && $0.unit.family == entry.unit.family
+            }) {
+                entries[index].amount += entry.unit.convert(entry.amount, to: entries[index].unit)
+                merged += 1
+            } else {
+                entries.insert(entry, at: 0)
+                imported += 1
+            }
+        }
+
+        if imported > 0 || merged > 0 {
+            save()
+        }
+        return CSVImportSummary(imported: imported, merged: merged, skipped: skipped)
+    }
+
     // MARK: Helpers
 
     private static func scaledImage(_ image: UIImage, maxDimension: CGFloat) -> UIImage {

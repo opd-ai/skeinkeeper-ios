@@ -22,6 +22,7 @@ struct StashHomeView: View {
     @State private var showAdd = false
     @State private var showBackup = false
     @State private var showLowStock = false
+    @State private var showCSVImport = false
 
     @AppStorage("hasSeenEstimateHint") private var hasSeenEstimateHint = false
 
@@ -219,6 +220,9 @@ struct StashHomeView: View {
             }
             .sheet(isPresented: $showLowStock) {
                 LowStockView(store: store)
+            }
+            .sheet(isPresented: $showCSVImport) {
+                CSVImportFlowView(store: store)
             }
         }
         .preferredColorScheme(.light)
@@ -516,6 +520,16 @@ struct StashHomeView: View {
                     .padding(.vertical, 10)
                     .background(Capsule().fill(Theme.terracotta))
                     .foregroundStyle(.white)
+            }
+            Button {
+                showCSVImport = true
+            } label: {
+                Label("Import a spreadsheet", systemImage: "square.and.arrow.down")
+                    .font(.subheadline.weight(.semibold))
+                    .padding(.horizontal, 18)
+                    .padding(.vertical, 10)
+                    .background(Capsule().strokeBorder(Theme.teal, lineWidth: 1.5))
+                    .foregroundStyle(Theme.teal)
             }
         }
         .padding(.vertical, 56)

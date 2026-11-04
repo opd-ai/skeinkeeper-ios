@@ -701,9 +701,9 @@
           "title" : "CSV import preview"
         }
       ],
-      "status" : "pending",
+      "status" : "done",
       "title" : "Import your stash from a spreadsheet",
-      "updatedAt" : "2026-11-04T20:15:50Z"
+      "updatedAt" : "2026-11-04T20:19:30Z"
     },
     {
       "createdAt" : "2026-11-04T20:15:50Z",
