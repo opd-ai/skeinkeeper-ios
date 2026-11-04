@@ -14,6 +14,7 @@ final class StashStore: ObservableObject {
     @Published var projects: [Project] = []
     @Published var wishlist: [WishlistItem] = []
     @Published var tools: [ToolItem] = []
+    @Published var queue: [QueueItem] = []
 
     /// Whether low-yarn notifications are sent (the bell list always works).
     @Published var lowRemindersEnabled: Bool {
@@ -54,6 +55,10 @@ final class StashStore: ObservableObject {
         documents.appendingPathComponent("tools.json")
     }
 
+    private var queueURL: URL {
+        documents.appendingPathComponent("queue.json")
+    }
+
     private var photoDirectory: URL {
         documents.appendingPathComponent("Photos", isDirectory: true)
     }
@@ -69,6 +74,7 @@ final class StashStore: ObservableObject {
         loadProjects()
         loadWishlist()
         loadTools()
+        loadQueue()
         writeWidgetMirror()
         evaluateLowReminders()
     }
@@ -190,6 +196,62 @@ final class StashStore: ObservableObject {
             tools[index].isInUse = isInUse
             saveTools()
         }
+    }
+
+    // MARK: Pattern queue
+
+    func loadQueue() {
+        guard let data = try? Data(contentsOf: queueURL) else { return }
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        if let decoded = try? decoder.decode([QueueItem].self, from: data) {
+            queue = decoded
+        }
+    }
+
+    func saveQueue() {
+        let encoder = JSONEncoder()
+        encoder.dateEncodingStrategy = .iso8601
+        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+        if let data = try? encoder.encode(queue) {
+            try? data.write(to: queueURL, options: .atomic)
+        }
+    }
+
+    func addQueueItem(_ item: QueueItem) {
+        queue.append(item)
+        saveQueue()
+    }
+
+    func updateQueueItem(_ item: QueueItem) {
+        if let index = queue.firstIndex(where: { $0.id == item.id }) {
+            queue[index] = item
+            saveQueue()
+        }
+    }
+
+    func deleteQueueItem(_ item: QueueItem) {
+        queue.removeAll { $0.id == item.id }
+        saveQueue()
+    }
+
+    /// Reorders queue items after a drag, keeping the new order on disk.
+    func moveQueueItems(from source: IndexSet, to destination: Int) {
+        queue.move(fromOffsets: source, toOffset: destination)
+        saveQueue()
+    }
+
+    /// Casts a queued pattern on: creates a new project pre-filled with its
+    /// name and pattern link and removes it from the queue.
+    @discardableResult
+    func castOnQueueItem(_ item: QueueItem) -> Project {
+        var project = Project()
+        project.name = item.name
+        project.patternURL = item.patternURL
+        addProject(project)
+        queue.removeAll { $0.id == item.id }
+        saveQueue()
+        return project
     }
 
     /// Normalises a size string for comparison: lowercase, no spaces, and

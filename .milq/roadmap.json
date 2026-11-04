@@ -361,9 +361,9 @@
           "title" : "Pattern queue"
         }
       ],
-      "status" : "pending",
+      "status" : "done",
       "title" : "Queue patterns to knit next",
-      "updatedAt" : "2026-11-04T10:01:27Z"
+      "updatedAt" : "2026-11-04T12:32:50Z"
     },
     {
       "createdAt" : "2026-11-04T10:01:27Z",

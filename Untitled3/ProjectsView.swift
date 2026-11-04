@@ -58,6 +58,15 @@ struct ProjectsView: View {
                     }
                     .accessibilityLabel("Needles and hooks")
                 }
+                ToolbarItem(placement: .topBarLeading) {
+                    NavigationLink {
+                        PatternQueueView(store: store)
+                    } label: {
+                        Image(systemName: "bookmark")
+                            .foregroundStyle(Theme.teal)
+                    }
+                    .accessibilityLabel("Pattern queue")
+                }
                 ToolbarItem(placement: .topBarTrailing) {
                     Button {
                         showAdd = true

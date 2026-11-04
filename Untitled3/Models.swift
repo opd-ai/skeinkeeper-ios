@@ -372,3 +372,18 @@ struct ToolItem: Identifiable, Codable, Equatable {
         return parts.joined(separator: " · ")
     }
 }
+
+// MARK: - Pattern queue
+
+/// A pattern the user plans to knit or crochet next, waiting in the queue.
+struct QueueItem: Identifiable, Codable, Equatable {
+    var id: UUID = UUID()
+    var name: String = ""
+    /// Optional link to the pattern (Ravelry, a blog, a PDF page...).
+    var patternURL: String?
+    /// Optional notes — needles, gauge, planned tweaks.
+    var notes: String?
+    /// Optional stash entry the user plans to reserve against the project later.
+    var entryID: UUID?
+    var dateAdded: Date = Date()
+}
