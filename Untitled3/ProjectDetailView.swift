@@ -63,6 +63,7 @@ struct ProjectDetailView: View {
             VStack(alignment: .leading, spacing: 16) {
                 headerCard(for: project)
                 planningSection(for: project)
+                gallerySection(for: project)
                 reservedSection(for: project)
                 if !project.isFinished {
                     YardagePlannerSection(store: store, project: project)
@@ -117,6 +118,29 @@ struct ProjectDetailView: View {
                     .padding(.vertical, 3)
                     .background(Capsule().fill(Theme.tealSoft))
                     .foregroundStyle(Theme.teal)
+            }
+
+            if !project.isFinished, let progress = project.progressPercent {
+                VStack(alignment: .leading, spacing: 5) {
+                    HStack {
+                        Text("Progress")
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(Theme.muted)
+                        Spacer()
+                        Text("\(Int(progress))%")
+                            .font(.caption.weight(.bold))
+                            .foregroundStyle(Theme.teal)
+                    }
+                    GeometryReader { geo in
+                        ZStack(alignment: .leading) {
+                            Capsule().fill(Theme.tealSoft)
+                            Capsule()
+                                .fill(Theme.teal)
+                                .frame(width: geo.size.width * min(1, max(0, progress) / 100))
+                        }
+                    }
+                    .frame(height: 4)
+                }
             }
 
             if let target = project.targetAmount {
@@ -188,6 +212,30 @@ struct ProjectDetailView: View {
                     }
                     .background(RoundedRectangle(cornerRadius: 16).fill(Theme.card))
                     .clipShape(RoundedRectangle(cornerRadius: 16))
+                    .shadow(color: .black.opacity(0.05), radius: 5, y: 2)
+                }
+            }
+        }
+    }
+
+    private func gallerySection(for project: Project) -> some View {
+        let photos = project.photoFiles ?? []
+        return Group {
+            if !photos.isEmpty {
+                VStack(alignment: .leading, spacing: 10) {
+                    Text("Photos")
+                        .font(.headline)
+                        .foregroundStyle(Theme.ink)
+                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 3), spacing: 8) {
+                        ForEach(photos, id: \.self) { file in
+                            PhotoThumb(store: store, fileName: file)
+                                .frame(height: 96)
+                                .frame(maxWidth: .infinity)
+                                .clipShape(RoundedRectangle(cornerRadius: 12))
+                        }
+                    }
+                    .padding(10)
+                    .background(RoundedRectangle(cornerRadius: 16).fill(Theme.card))
                     .shadow(color: .black.opacity(0.05), radius: 5, y: 2)
                 }
             }

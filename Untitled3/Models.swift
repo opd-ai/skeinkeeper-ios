@@ -170,6 +170,10 @@ struct Project: Identifiable, Codable, Equatable {
     var patternURL: String?
     /// Yarn consumed when the project was finished (nil for projects finished before usage history existed).
     var consumed: [ConsumedYarn]?
+    /// Progress as a percentage (0–100) set by the user in the edit sheet; nil means not tracked.
+    var progressPercent: Double?
+    /// Project photo gallery, stored like yarn photos in the shared photo folder. nil for older projects.
+    var photoFiles: [String]?
 }
 
 // MARK: - Planned items & yardage estimation

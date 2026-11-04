@@ -4,6 +4,7 @@
 //
 
 import SwiftUI
+import PhotosUI
 
 struct ProjectsView: View {
     @ObservedObject var store: StashStore
@@ -147,33 +148,48 @@ struct ProjectRowView: View {
     @ObservedObject var store: StashStore
 
     var body: some View {
-        HStack(spacing: 12) {
-            Text(project.name.isEmpty ? "Untitled project" : project.name)
-                .font(.subheadline.weight(.semibold))
-                .foregroundStyle(Theme.ink)
-                .lineLimit(1)
-            Spacer()
-            if project.isFinished {
-                Text("Done")
-                    .font(.caption2.weight(.bold))
+        VStack(alignment: .leading, spacing: 7) {
+            HStack(spacing: 12) {
+                Text(project.name.isEmpty ? "Untitled project" : project.name)
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(Theme.ink)
+                    .lineLimit(1)
+                Spacer()
+                if project.isFinished {
+                    Text("Done")
+                        .font(.caption2.weight(.bold))
+                        .padding(.horizontal, 7)
+                        .padding(.vertical, 3)
+                        .background(Capsule().fill(Theme.tealSoft))
+                        .foregroundStyle(Theme.teal)
+                } else if !project.reservations.isEmpty {
+                    Text("\(project.reservations.count) reserved")
+                        .font(.caption2.weight(.semibold))
+                        .padding(.horizontal, 7)
+                        .padding(.vertical, 3)
+                        .background(Capsule().fill(Theme.terracottaSoft))
+                        .foregroundStyle(Theme.terracotta)
+                }
+                Text(project.craft.rawValue)
+                    .font(.caption2.weight(.semibold))
                     .padding(.horizontal, 7)
                     .padding(.vertical, 3)
                     .background(Capsule().fill(Theme.tealSoft))
                     .foregroundStyle(Theme.teal)
-            } else if !project.reservations.isEmpty {
-                Text("\(project.reservations.count) reserved")
-                    .font(.caption2.weight(.semibold))
-                    .padding(.horizontal, 7)
-                    .padding(.vertical, 3)
-                    .background(Capsule().fill(Theme.terracottaSoft))
-                    .foregroundStyle(Theme.terracotta)
             }
-            Text(project.craft.rawValue)
-                .font(.caption2.weight(.semibold))
-                .padding(.horizontal, 7)
-                .padding(.vertical, 3)
-                .background(Capsule().fill(Theme.tealSoft))
-                .foregroundStyle(Theme.teal)
+
+            if !project.isFinished, let progress = project.progressPercent {
+                GeometryReader { geo in
+                    ZStack(alignment: .leading) {
+                        Capsule().fill(Theme.tealSoft)
+                        Capsule()
+                            .fill(Theme.teal)
+                            .frame(width: geo.size.width * min(1, max(0, progress) / 100))
+                    }
+                }
+                .frame(height: 4)
+                .accessibilityLabel("Progress \(Int(progress)) percent")
+            }
         }
         .padding(14)
         .background(RoundedRectangle(cornerRadius: 16).fill(Theme.card))
@@ -195,6 +211,11 @@ struct ProjectEditView: View {
     @State private var needleSize = ""
     @State private var patternLink = ""
     @State private var notes = ""
+    @State private var progressTracked = false
+    @State private var progressPercent: Double = 0
+    @State private var photoFiles: [String] = []
+    @State private var removedPhotoFiles: [String] = []
+    @State private var pickerItems: [PhotosPickerItem] = []
     @State private var loadedExisting = false
 
     private var targetValue: Double? {
@@ -252,6 +273,8 @@ struct ProjectEditView: View {
                 } footer: {
                     Text("Optional — keep needle or hook size, notes and the pattern link with the project.")
                 }
+                progressSection
+                photoSection
             }
             .scrollContentBackground(.hidden)
             .background(Theme.cream)
@@ -268,9 +291,101 @@ struct ProjectEditView: View {
                 }
             }
             .onAppear { populate() }
+            .onChange(of: pickerItems) { _, newItems in
+                handlePickedPhotos(newItems)
+            }
         }
         .preferredColorScheme(.light)
         .tint(Theme.teal)
+    }
+
+    // MARK: Progress & photos
+
+    private var progressSection: some View {
+        Section {
+            Toggle("Track progress", isOn: $progressTracked.animation(.snappy))
+            if progressTracked {
+                VStack(alignment: .leading, spacing: 6) {
+                    HStack {
+                        Text("How far along")
+                        Spacer()
+                        Text("\(Int(progressPercent))%")
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(Theme.teal)
+                    }
+                    Slider(value: $progressPercent, in: 0...100, step: 1)
+                }
+            }
+        } header: {
+            Text("Progress")
+        } footer: {
+            Text(progressTracked
+                 ? "Slide to how far along the project is — a teal bar shows on the project card."
+                 : "Turn on to track how far along the project is with a slider.")
+        }
+    }
+
+    private var photoSection: some View {
+        Section {
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 4), spacing: 10) {
+                ForEach(photoFiles, id: \.self) { file in
+                    PhotoThumb(store: store, fileName: file)
+                        .frame(height: 72)
+                        .clipShape(RoundedRectangle(cornerRadius: 10))
+                        .overlay(alignment: .topTrailing) {
+                            Button {
+                                removePhoto(file)
+                            } label: {
+                                Image(systemName: "xmark.circle.fill")
+                                    .font(.body)
+                                    .foregroundStyle(.white, .black.opacity(0.55))
+                            }
+                            .padding(4)
+                        }
+                }
+
+                PhotosPicker(selection: $pickerItems, maxSelectionCount: 6, matching: .images) {
+                    VStack(spacing: 4) {
+                        Image(systemName: "photo.on.rectangle.angled")
+                            .font(.title3)
+                        Text("Add")
+                            .font(.caption2.weight(.medium))
+                    }
+                    .foregroundStyle(Theme.teal)
+                    .frame(height: 72)
+                    .frame(maxWidth: .infinity)
+                    .background(
+                        RoundedRectangle(cornerRadius: 10)
+                            .fill(Theme.tealSoft)
+                    )
+                }
+            }
+            .padding(.vertical, 4)
+        } header: {
+            Text("Photos")
+        } footer: {
+            Text("Work-in-progress shots, the finished piece, swatches — pick them from your photo library.")
+        }
+    }
+
+    private func handlePickedPhotos(_ items: [PhotosPickerItem]) {
+        guard !items.isEmpty else { return }
+        Task {
+            var newFiles: [String] = []
+            for item in items {
+                if let data = try? await item.loadTransferable(type: Data.self),
+                   let file = store.savePhotoData(data) {
+                    newFiles.append(file)
+                }
+            }
+            photoFiles.append(contentsOf: newFiles)
+            pickerItems = []
+        }
+    }
+
+    private func removePhoto(_ file: String) {
+        photoFiles.removeAll { $0 == file }
+        removedPhotoFiles.append(file)
     }
 
     private func populate() {
@@ -287,6 +402,14 @@ struct ProjectEditView: View {
         needleSize = project.needleSize ?? ""
         patternLink = project.patternURL ?? ""
         notes = project.notes ?? ""
+        if let progress = project.progressPercent {
+            progressTracked = true
+            progressPercent = min(100, max(0, progress))
+        } else {
+            progressTracked = false
+            progressPercent = 0
+        }
+        photoFiles = project.photoFiles ?? []
         loadedExisting = true
     }
 
@@ -299,10 +422,15 @@ struct ProjectEditView: View {
         project.needleSize = needleSize.trimmingCharacters(in: .whitespaces)
         project.patternURL = patternLink.trimmingCharacters(in: .whitespaces)
         project.notes = notes
+        project.progressPercent = progressTracked
+            ? min(100, max(0, progressPercent))
+            : nil
+        project.photoFiles = photoFiles
 
         if existing == nil {
             store.addProject(project)
         } else {
+            removedPhotoFiles.forEach { store.deletePhotoFile($0) }
             store.updateProject(project)
         }
         dismiss()

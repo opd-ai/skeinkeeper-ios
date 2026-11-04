@@ -357,6 +357,7 @@ final class StashStore: ObservableObject {
     }
 
     func deleteProject(_ project: Project) {
+        project.photoFiles?.forEach { deletePhotoFile($0) }
         projects.removeAll { $0.id == project.id }
         saveProjects()
     }
