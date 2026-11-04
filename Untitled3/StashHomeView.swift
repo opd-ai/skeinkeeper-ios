@@ -25,6 +25,9 @@ struct StashHomeView: View {
     @State private var showBackup = false
     @State private var showLowStock = false
     @State private var showCSVImport = false
+    @State private var showShareListDialog = false
+    @State private var shareListItems: [Any] = []
+    @State private var showShareSheet = false
 
     @AppStorage("hasSeenEstimateHint") private var hasSeenEstimateHint = false
 
@@ -231,6 +234,14 @@ struct StashHomeView: View {
                     }
                     .accessibilityLabel("Low yarn reminders")
                     Button {
+                        showShareListDialog = true
+                    } label: {
+                        Image(systemName: "square.and.arrow.up")
+                            .foregroundStyle(Theme.teal)
+                    }
+                    .disabled(store.entries.isEmpty)
+                    .accessibilityLabel("Share a yarn list")
+                    Button {
                         showBackup = true
                     } label: {
                         Image(systemName: "externaldrive")
@@ -258,6 +269,26 @@ struct StashHomeView: View {
             }
             .sheet(isPresented: $showCSVImport) {
                 CSVImportFlowView(store: store)
+            }
+            .confirmationDialog(
+                "Share a yarn list",
+                isPresented: $showShareListDialog,
+                titleVisibility: .visible
+            ) {
+                Button("Whole stash") {
+                    shareList(store.entries, title: "My yarn stash")
+                }
+                ForEach(store.collectionNames, id: \.self) { name in
+                    Button(name) {
+                        let entries = store.entries.filter {
+                            $0.collectionName?.lowercased() == name.lowercased()
+                        }
+                        shareList(entries, title: name)
+                    }
+                }
+            }
+            .sheet(isPresented: $showShareSheet) {
+                ShareSheet(items: shareListItems)
             }
         }
         .preferredColorScheme(.light)
@@ -586,6 +617,55 @@ struct StashHomeView: View {
         .frame(maxWidth: .infinity)
         .background(RoundedRectangle(cornerRadius: 22).fill(Theme.card))
         .padding(.top, 24)
+    }
+
+    // MARK: Sharing
+
+    /// Renders the chosen entries as one or more shareable yarn-list pages
+    /// and opens the standard share sheet with them.
+    private func shareList(_ entries: [YarnEntry], title: String) {
+        let chunkSize = 20
+        let chunks = stride(from: 0, to: entries.count, by: chunkSize)
+            .map { Array(entries[$0..<min($0 + chunkSize, entries.count)]) }
+
+        let formatter = DateFormatter()
+        formatter.dateStyle = .medium
+        let dateText = formatter.string(from: Date())
+
+        let safeTitle = title.replacingOccurrences(of: "/", with: "-")
+        var items: [Any] = []
+
+        for (index, chunk) in chunks.enumerated() {
+            let renderer = ImageRenderer(
+                content: YarnListShareCard(
+                    title: title,
+                    subtitle: dateText,
+                    entries: chunk,
+                    pageCount: chunks.count,
+                    pageIndex: index + 1,
+                    store: store
+                )
+                .frame(width: 390)
+                .tint(Theme.teal)
+            )
+            renderer.scale = 2
+            guard let image = renderer.uiImage, let data = image.pngData() else { continue }
+
+            let name = chunks.count > 1
+                ? "Yarn list — \(safeTitle) (\(index + 1) of \(chunks.count)).png"
+                : "Yarn list — \(safeTitle).png"
+            let url = FileManager.default.temporaryDirectory.appendingPathComponent(name)
+            do {
+                try data.write(to: url)
+            } catch {
+                continue
+            }
+            items.append(url)
+        }
+
+        guard !items.isEmpty else { return }
+        shareListItems = items
+        showShareSheet = true
     }
 
     private var noResults: some View {
