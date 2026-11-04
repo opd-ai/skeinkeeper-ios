@@ -604,6 +604,55 @@ struct ToolItem: Identifiable, Codable, Equatable {
     }
 }
 
+// MARK: - Destash
+
+/// Why yarn left the stash without being knit.
+enum DestashReason: String, Codable, CaseIterable, Identifiable {
+    case gifted = "Gifted"
+    case sold = "Sold"
+    case traded = "Traded"
+
+    var id: String { rawValue }
+
+    var icon: String {
+        switch self {
+        case .gifted: return "gift"
+        case .sold: return "banknote"
+        case .traded: return "arrow.left.arrow.right"
+        }
+    }
+}
+
+/// Yarn that left the stash without being knit. Recorded when the user
+/// destashes an entry (or part of it), with its date, so the stash-down
+/// story in Insights includes yarn that left without being knit.
+struct DestashRecord: Identifiable, Codable, Equatable {
+    var id: UUID = UUID()
+    var entryID: UUID
+    var entryName: String
+    var colorName: String
+    var weight: YarnWeight
+    var reason: DestashReason
+    /// Optional free-text destination note, e.g. "to Priya".
+    var note: String?
+    /// How much left, in the entry's own unit.
+    var amount: Double
+    var unit: AmountUnit
+    var date: Date = Date()
+}
+
+extension DestashRecord {
+    /// Grams that left: weight units convert directly, length units go
+    /// through the yarn weight's typical meters per 100 g.
+    var grams: Double {
+        if unit.family == .weight {
+            return amount * unit.factorToBase
+        }
+        let meters = amount * unit.factorToBase
+        return meters / weight.metersPer100g * 100
+    }
+}
+
 // MARK: - Pattern queue
 
 /// A pattern the user plans to knit or crochet next, waiting in the queue.

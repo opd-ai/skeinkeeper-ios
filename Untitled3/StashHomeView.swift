@@ -28,6 +28,7 @@ struct StashHomeView: View {
     @State private var showShareListDialog = false
     @State private var shareListItems: [Any] = []
     @State private var showShareSheet = false
+    @State private var destashEntry: YarnEntry?
 
     @AppStorage("hasSeenEstimateHint") private var hasSeenEstimateHint = false
 
@@ -289,6 +290,9 @@ struct StashHomeView: View {
             }
             .sheet(isPresented: $showShareSheet) {
                 ShareSheet(items: shareListItems)
+            }
+            .sheet(item: $destashEntry) { entry in
+                DestashView(entry: entry, store: store)
             }
         }
         .preferredColorScheme(.light)
@@ -574,6 +578,11 @@ struct StashHomeView: View {
                         store.duplicateEntry(entry)
                     } label: {
                         Label("Add another skein", systemImage: "plus.square.on.square")
+                    }
+                    Button {
+                        destashEntry = entry
+                    } label: {
+                        Label("Destash…", systemImage: "shippingbox.and.arrow.backward")
                     }
                 }
             }

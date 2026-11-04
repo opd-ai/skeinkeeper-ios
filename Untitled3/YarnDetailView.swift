@@ -12,6 +12,7 @@ struct YarnDetailView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var showEdit = false
     @State private var showDeleteConfirm = false
+    @State private var showDestash = false
     @State private var selectedPhotoIndex = 0
 
     private var entry: YarnEntry? {
@@ -87,6 +88,11 @@ struct YarnDetailView: View {
                     } label: {
                         Label("Edit", systemImage: "pencil")
                     }
+                    Button {
+                        showDestash = true
+                    } label: {
+                        Label("Destash…", systemImage: "shippingbox.and.arrow.backward")
+                    }
                     Button(role: .destructive) {
                         showDeleteConfirm = true
                     } label: {
@@ -100,6 +106,9 @@ struct YarnDetailView: View {
         }
         .preferredColorScheme(.light)
         .tint(Theme.teal)
+        .sheet(isPresented: $showDestash) {
+            DestashView(entry: entry, store: store)
+        }
     }
 
     // MARK: Sections

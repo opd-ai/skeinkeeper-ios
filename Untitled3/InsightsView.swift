@@ -150,6 +150,10 @@ struct InsightsView: View {
 
                 momentumCard
 
+                if !store.destashes.isEmpty {
+                    stashOutsCard
+                }
+
                 if entries.isEmpty {
                     emptyState
                 } else {
@@ -759,6 +763,72 @@ struct InsightsView: View {
                 .foregroundStyle(Theme.muted)
         }
         .frame(maxWidth: .infinity)
+    }
+
+    // MARK: Stash outs
+
+    /// Destashes newest first.
+    private var destashRecords: [DestashRecord] {
+        store.destashes.sorted { $0.date > $1.date }
+    }
+
+    private var destashTotalGrams: Double {
+        store.destashes.reduce(0.0) { $0 + $1.grams }
+    }
+
+    private var stashOutsCard: some View {
+        card {
+            cardTitle("Stash outs", icon: "shippingbox.and.arrow.backward")
+
+            ForEach(destashRecords) { record in
+                HStack(spacing: 10) {
+                    Image(systemName: record.reason.icon)
+                        .font(.subheadline)
+                        .foregroundStyle(Theme.terracotta)
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(record.entryName.isEmpty ? "Untitled yarn" : record.entryName)
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(Theme.ink)
+                            .lineLimit(1)
+                        Text(outCaption(record))
+                            .font(.caption2)
+                            .foregroundStyle(Theme.muted)
+                            .lineLimit(2)
+                    }
+                    Spacer(minLength: 0)
+                    Text(gramText(record.grams))
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(Theme.teal)
+                }
+                if record.id != destashRecords.last?.id {
+                    Divider()
+                }
+            }
+
+            Divider()
+
+            HStack {
+                Text("Total yarn out")
+                    .font(.subheadline)
+                    .foregroundStyle(Theme.ink)
+                Spacer(minLength: 0)
+                Text(gramText(destashTotalGrams))
+                    .font(.subheadline.weight(.bold))
+                    .foregroundStyle(Theme.teal)
+            }
+
+            Text("Yarn that left the stash without being knit, alongside what your projects used. All figures are user-entered estimates.")
+                .font(.caption2)
+                .foregroundStyle(Theme.muted)
+        }
+    }
+
+    private func outCaption(_ record: DestashRecord) -> String {
+        var text = "\(record.reason.rawValue) · \(Self.dateText(record.date))"
+        if let note = record.note?.trimmingCharacters(in: .whitespaces), !note.isEmpty {
+            text += " · \(note)"
+        }
+        return text
     }
 
     // MARK: Across the years

@@ -15,6 +15,7 @@ final class StashStore: ObservableObject {
     @Published var wishlist: [WishlistItem] = []
     @Published var tools: [ToolItem] = []
     @Published var queue: [QueueItem] = []
+    @Published var destashes: [DestashRecord] = []
 
     /// Whether deadline reminders send notifications (the countdown always works).
     @Published var deadlineRemindersEnabled: Bool {
@@ -84,6 +85,10 @@ final class StashStore: ObservableObject {
         documents.appendingPathComponent("queue.json")
     }
 
+    private var destashesURL: URL {
+        documents.appendingPathComponent("destashes.json")
+    }
+
     private var photoDirectory: URL {
         documents.appendingPathComponent("Photos", isDirectory: true)
     }
@@ -104,6 +109,7 @@ final class StashStore: ObservableObject {
         loadWishlist()
         loadTools()
         loadQueue()
+        loadDestashes()
         loadSyncMetadata()
         initializeSyncStamps()
         writeWidgetMirror()
@@ -425,6 +431,62 @@ final class StashStore: ObservableObject {
             return newName
         } catch {
             return nil
+        }
+    }
+
+    // MARK: Destash
+
+    func loadDestashes() {
+        guard let data = try? Data(contentsOf: destashesURL) else { return }
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        if let decoded = try? decoder.decode([DestashRecord].self, from: data) {
+            destashes = decoded
+        }
+    }
+
+    func saveDestashes() {
+        let encoder = JSONEncoder()
+        encoder.dateEncodingStrategy = .iso8601
+        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+        if let data = try? encoder.encode(destashes) {
+            try? data.write(to: destashesURL, options: .atomic)
+        }
+        onDataChange?()
+    }
+
+    /// Records yarn leaving the stash without being knit. With no amount —
+    /// or one covering the whole entry — the entry is removed entirely
+    /// (photos included); with a smaller amount the entry stays, reduced.
+    /// The destash is stored with its date for the Insights "Stash outs" card.
+    func destash(_ entry: YarnEntry, reason: DestashReason, note: String?, amount: Double?) {
+        let full = amount.map { $0 >= entry.amount - 0.001 } ?? true
+        let leaving = full ? entry.amount : max(0, amount ?? 0)
+        guard leaving > 0.001 else { return }
+
+        let trimmedNote = (note ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        let record = DestashRecord(
+            entryID: entry.id,
+            entryName: entry.name,
+            colorName: entry.colorName,
+            weight: entry.weight,
+            reason: reason,
+            note: trimmedNote.isEmpty ? nil : trimmedNote,
+            amount: leaving,
+            unit: entry.unit,
+            date: Date()
+        )
+
+        destashes.insert(record, at: 0)
+        saveDestashes()
+
+        if full {
+            entries.removeAll { $0.id == entry.id }
+            entry.photoFiles.forEach { deletePhotoFile($0) }
+            save()
+        } else if let index = entries.firstIndex(where: { $0.id == entry.id }) {
+            entries[index].amount = max(0, entries[index].amount - leaving)
+            save()
         }
     }
 
