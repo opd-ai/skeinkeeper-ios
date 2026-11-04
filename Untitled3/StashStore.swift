@@ -16,6 +16,13 @@ final class StashStore: ObservableObject {
     @Published var tools: [ToolItem] = []
     @Published var queue: [QueueItem] = []
 
+    /// Whether deadline reminders send notifications (the countdown always works).
+    @Published var deadlineRemindersEnabled: Bool {
+        didSet {
+            UserDefaults.standard.set(deadlineRemindersEnabled, forKey: Self.deadlineRemindersEnabledKey)
+            syncDeadlineReminders()
+        }
+    }
     /// Whether low-yarn notifications are sent (the bell list always works).
     @Published var lowRemindersEnabled: Bool {
         didSet { UserDefaults.standard.set(lowRemindersEnabled, forKey: Self.lowEnabledKey) }
@@ -30,12 +37,17 @@ final class StashStore: ObservableObject {
         didSet { UserDefaults.standard.set(stashDownGoalKg, forKey: Self.stashDownGoalKey) }
     }
 
+    private static let deadlineRemindersEnabledKey = "deadlineRemindersEnabled"
+    private static let scheduledDeadlineIDsKey = "scheduledDeadlineReminderIDs"
     private static let lowEnabledKey = "lowRemindersEnabled"
     private static let lowThresholdKey = "lowReminderDefaultPct"
     private static let stashDownGoalKey = "stashDownGoalKg"
 
     /// Choices offered for the low-yarn threshold, in percent of a full skein.
     static let lowThresholdChoices: [Double] = [10, 15, 20, 25, 30, 40, 50]
+
+    /// Choices offered for how many days before a deadline the reminder fires.
+    static let deadlineReminderChoices: [Int] = [1, 2, 3, 5, 7, 14]
 
     private let documents = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
 
@@ -64,9 +76,11 @@ final class StashStore: ObservableObject {
     }
 
     init() {
+        let deadlineEnabled = UserDefaults.standard.object(forKey: Self.deadlineRemindersEnabledKey) as? Bool ?? true
         let enabled = UserDefaults.standard.object(forKey: Self.lowEnabledKey) as? Bool ?? true
         let threshold = UserDefaults.standard.object(forKey: Self.lowThresholdKey) as? Double ?? 25
         let goal = UserDefaults.standard.object(forKey: Self.stashDownGoalKey) as? Double ?? 0
+        _deadlineRemindersEnabled = Published(initialValue: deadlineEnabled)
         _lowRemindersEnabled = Published(initialValue: enabled)
         _defaultLowThresholdPct = Published(initialValue: threshold)
         _stashDownGoalKg = Published(initialValue: goal)
@@ -77,6 +91,7 @@ final class StashStore: ObservableObject {
         loadQueue()
         writeWidgetMirror()
         evaluateLowReminders()
+        syncDeadlineReminders()
     }
 
     // MARK: Persistence
@@ -120,6 +135,9 @@ final class StashStore: ObservableObject {
         if let data = try? encoder.encode(projects) {
             try? data.write(to: projectsURL, options: .atomic)
         }
+        // Every project change (add, edit, finish, delete, restore) rebuilds
+        // the scheduled deadline notifications from scratch.
+        syncDeadlineReminders()
     }
 
     // MARK: Wishlist persistence
@@ -521,6 +539,7 @@ final class StashStore: ObservableObject {
         copy.isFinished = false
         copy.finishedDate = nil
         copy.deadline = nil
+        copy.deadlineReminderDays = nil
         copy.progressPercent = nil
         copy.reservations = []
         copy.consumed = nil
@@ -679,6 +698,57 @@ final class StashStore: ObservableObject {
             trigger: nil
         )
         UNUserNotificationCenter.current().add(request)
+    }
+
+    // MARK: Deadline reminders
+
+    private struct DeadlineReminderSpec {
+        let request: UNNotificationRequest
+    }
+
+    /// Rebuilds every scheduled deadline notification from the current
+    /// projects: previously scheduled deadline notifications are cancelled,
+    /// then reminders are scheduled for unfinished projects that armed one
+    /// and whose fire date (9 in the morning, N days before the deadline)
+    /// is still in the future. Called on every project change, so finishing
+    /// or deleting a project cancels its reminder automatically.
+    func syncDeadlineReminders() {
+        let specs = pendingDeadlineReminderSpecs
+        let center = UNUserNotificationCenter.current()
+        let previous = UserDefaults.standard.stringArray(forKey: Self.scheduledDeadlineIDsKey) ?? []
+        center.removePendingNotificationRequests(withIdentifiers: previous)
+        var scheduled: [String] = []
+        for spec in specs {
+            center.add(spec.request)
+            scheduled.append(spec.request.identifier)
+        }
+        UserDefaults.standard.set(scheduled, forKey: Self.scheduledDeadlineIDsKey)
+    }
+
+    private var pendingDeadlineReminderSpecs: [DeadlineReminderSpec] {
+        guard deadlineRemindersEnabled else { return [] }
+        return projects.compactMap { project in
+            guard !project.isFinished,
+                  let days = project.deadlineReminderDays,
+                  let deadline = project.deadline else { return nil }
+            let calendar = Calendar.current
+            guard let fireDay = calendar.date(byAdding: .day, value: -days, to: deadline) else { return nil }
+            var components = calendar.dateComponents([.year, .month, .day], from: fireDay)
+            components.hour = 9
+            components.minute = 0
+            guard let fireDate = calendar.date(from: components), fireDate > Date() else { return nil }
+            let name = project.name.isEmpty ? "Untitled project" : project.name
+            let content = UNMutableNotificationContent()
+            content.title = "\(project.craft.rawValue) deadline: \(name)"
+            content.body = "Due \(Project.deadlineDateFormatter.string(from: deadline)) — \(days) \(days == 1 ? "day" : "days") to go."
+            content.sound = .default
+            let request = UNNotificationRequest(
+                identifier: "deadline-\(project.id.uuidString)",
+                content: content,
+                trigger: UNCalendarNotificationTrigger(dateMatching: components, repeats: false)
+            )
+            return DeadlineReminderSpec(request: request)
+        }
     }
 
     // MARK: Photos

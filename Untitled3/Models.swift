@@ -178,6 +178,9 @@ struct Project: Identifiable, Codable, Equatable {
     var stripes: [StripeStop]?
     /// Optional deadline the user set in the edit sheet; nil means no deadline.
     var deadline: Date?
+    /// How many days before the deadline a reminder fires, or nil when no
+    /// reminder is armed. Only meaningful together with `deadline`.
+    var deadlineReminderDays: Int?
     /// How many reserved yarns kept a remainder that stayed behind as a
     /// leftover when this project was finished. nil for projects finished
     /// before leftovers were tracked.

@@ -131,6 +131,24 @@ struct LowStockView: View {
                 }
             }
 
+            Divider()
+
+            Toggle(isOn: Binding(
+                get: { store.deadlineRemindersEnabled },
+                set: { enabled in
+                    store.deadlineRemindersEnabled = enabled
+                    if enabled { store.requestReminderAuthorization() }
+                }
+            )) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Deadline reminders")
+                        .font(.subheadline)
+                    Text("Get a notification ahead of a project's deadline — pick how many days before in the project editor.")
+                        .font(.caption)
+                        .foregroundStyle(Theme.muted)
+                }
+            }
+
             VStack(alignment: .leading, spacing: 6) {
                 HStack {
                     Text("Default threshold")

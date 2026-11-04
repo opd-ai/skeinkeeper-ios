@@ -202,12 +202,19 @@ struct ProjectRowView: View {
                         .font(.caption2)
                         .foregroundStyle(Theme.muted)
                 } else if let caption = project.deadlineCaption {
-                    Text(caption.text)
-                        .font(.caption2.weight(.semibold))
-                        .padding(.horizontal, 7)
-                        .padding(.vertical, 3)
-                        .background(Capsule().fill(caption.overdue ? Theme.terracottaSoft : Theme.tealSoft))
-                        .foregroundStyle(caption.overdue ? Theme.terracotta : Theme.teal)
+                    HStack(spacing: 4) {
+                        if project.deadlineReminderDays != nil {
+                            Image(systemName: "bell.fill")
+                                .font(.caption2)
+                                .accessibilityLabel("Deadline reminder armed")
+                        }
+                        Text(caption.text)
+                    }
+                    .font(.caption2.weight(.semibold))
+                    .padding(.horizontal, 7)
+                    .padding(.vertical, 3)
+                    .background(Capsule().fill(caption.overdue ? Theme.terracottaSoft : Theme.tealSoft))
+                    .foregroundStyle(caption.overdue ? Theme.terracotta : Theme.teal)
                 }
                 Text(project.craft.rawValue)
                     .font(.caption2.weight(.semibold))
@@ -254,6 +261,8 @@ struct ProjectEditView: View {
     @State private var progressPercent: Double = 0
     @State private var deadlineOn = false
     @State private var deadline = Calendar.current.date(byAdding: .day, value: 14, to: Date()) ?? Date()
+    @State private var reminderOn = false
+    @State private var reminderDays = 3
     @State private var photoFiles: [String] = []
     @State private var removedPhotoFiles: [String] = []
     @State private var pickerItems: [PhotosPickerItem] = []
@@ -372,12 +381,29 @@ struct ProjectEditView: View {
             Toggle("Set a deadline", isOn: $deadlineOn.animation(.snappy))
             if deadlineOn {
                 DatePicker("Deadline", selection: $deadline, displayedComponents: .date)
+                Toggle(isOn: $reminderOn.animation(.snappy)) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Remind me ahead of it")
+                        Text("A local notification a few days before the deadline.")
+                            .font(.caption)
+                            .foregroundStyle(Theme.muted)
+                    }
+                }
+                if reminderOn {
+                    Picker("Days before", selection: $reminderDays) {
+                        ForEach(StashStore.deadlineReminderChoices, id: \.self) { days in
+                            Text("\(days) \(days == 1 ? "day" : "days") before").tag(days)
+                        }
+                    }
+                }
             }
         } header: {
             Text("Deadline")
         } footer: {
             Text(deadlineOn
-                 ? "The project card counts down the days left and flags the deadline when it passes."
+                 ? (reminderOn
+                    ? "Counts down on the project card. A reminder fires in the morning \(reminderDays) \(reminderDays == 1 ? "day" : "days") before the deadline."
+                    : "The project card counts down the days left and flags the deadline when it passes.")
                  : "Turn on to set a target date and see a countdown on the project card.")
         }
     }
@@ -473,6 +499,12 @@ struct ProjectEditView: View {
         } else {
             deadlineOn = false
         }
+        if let savedReminderDays = project.deadlineReminderDays {
+            reminderOn = true
+            reminderDays = savedReminderDays
+        } else {
+            reminderOn = false
+        }
         loadedExisting = true
     }
 
@@ -490,6 +522,10 @@ struct ProjectEditView: View {
             : nil
         project.photoFiles = photoFiles
         project.deadline = deadlineOn ? deadline : nil
+        project.deadlineReminderDays = deadlineOn && reminderOn ? reminderDays : nil
+        if deadlineOn && reminderOn {
+            store.requestReminderAuthorization()
+        }
 
         if existing == nil {
             store.addProject(project)
