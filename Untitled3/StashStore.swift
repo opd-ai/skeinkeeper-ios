@@ -469,6 +469,11 @@ final class StashStore: ObservableObject {
         project.reservations.append(
             Reservation(entryID: entryID, amount: clamped, unit: unit)
         )
+        // The first reservation marks when the project was cast on,
+        // used for bench-time tracking.
+        if project.castOnDate == nil {
+            project.castOnDate = Date()
+        }
         updateProject(project)
     }
 
@@ -527,9 +532,9 @@ final class StashStore: ObservableObject {
     /// "Knit it again": duplicates a finished project as a fresh, unfinished
     /// one. Craft, target amount and unit, needle size, pattern link, notes and
     /// the striping plan carry over; the finished flag, finish date, deadline,
-    /// progress, reservations and consumed records reset, the name gains a
-    /// "take two" suffix, and photos are duplicated on disk so each project
-    /// owns its own copies. Returns the new project.
+    /// cast-on date, progress, reservations and consumed records reset, the
+    /// name gains a "take two" suffix, and photos are duplicated on disk so
+    /// each project owns its own copies. Returns the new project.
     @discardableResult
     func knitAgain(_ project: Project) -> Project {
         var copy = project
@@ -540,6 +545,7 @@ final class StashStore: ObservableObject {
         copy.finishedDate = nil
         copy.deadline = nil
         copy.deadlineReminderDays = nil
+        copy.castOnDate = nil
         copy.progressPercent = nil
         copy.reservations = []
         copy.consumed = nil

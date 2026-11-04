@@ -181,6 +181,9 @@ struct Project: Identifiable, Codable, Equatable {
     /// How many days before the deadline a reminder fires, or nil when no
     /// reminder is armed. Only meaningful together with `deadline`.
     var deadlineReminderDays: Int?
+    /// Optional date the project was cast on. Set automatically the first
+    /// time yarn is reserved, editable in the edit sheet; nil means unknown.
+    var castOnDate: Date?
     /// How many reserved yarns kept a remainder that stayed behind as a
     /// leftover when this project was finished. nil for projects finished
     /// before leftovers were tracked.
@@ -217,6 +220,50 @@ extension Project {
         formatter.dateStyle = .medium
         return formatter
     }()
+
+    /// "Casted on X days ago" for unfinished projects;
+    /// nil when no cast-on date is recorded.
+    var castOnAgoCaption: String? {
+        guard !isFinished, let castOn = castOnDate else { return nil }
+        let calendar = Calendar.current
+        let days = calendar.dateComponents(
+            [.day],
+            from: calendar.startOfDay(for: castOn),
+            to: calendar.startOfDay(for: Date())
+        ).day ?? 0
+        if days <= 0 { return "Casted on today" }
+        return days == 1 ? "Casted on 1 day ago" : "Casted on \(days) days ago"
+    }
+
+    /// How long a finished project was on the needles,
+    /// e.g. "On the needles for 6 weeks"; nil when no
+    /// cast-on date is recorded.
+    var benchTimeCaption: String? {
+        guard isFinished, let castOn = castOnDate, let finishedDate else { return nil }
+        let calendar = Calendar.current
+        let days = calendar.dateComponents(
+            [.day],
+            from: calendar.startOfDay(for: castOn),
+            to: calendar.startOfDay(for: finishedDate)
+        ).day ?? 0
+
+        let text: String
+        if days < 1 {
+            text = "less than a day"
+        } else if days < 7 {
+            text = days == 1 ? "1 day" : "\(days) days"
+        } else if days < 30 {
+            let weeks = max(1, Int((Double(days) / 7).rounded()))
+            text = weeks == 1 ? "1 week" : "\(weeks) weeks"
+        } else if days < 365 {
+            let months = max(1, Int((Double(days) / 30.44).rounded()))
+            text = months == 1 ? "1 month" : "\(months) months"
+        } else {
+            let years = max(1, Int((Double(days) / 365.25).rounded()))
+            text = years == 1 ? "1 year" : "\(years) years"
+        }
+        return "On the needles for \(text)"
+    }
 }
 
 // MARK: - Striping plan

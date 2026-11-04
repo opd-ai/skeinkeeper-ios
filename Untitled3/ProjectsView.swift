@@ -263,6 +263,8 @@ struct ProjectEditView: View {
     @State private var deadline = Calendar.current.date(byAdding: .day, value: 14, to: Date()) ?? Date()
     @State private var reminderOn = false
     @State private var reminderDays = 3
+    @State private var castOnOn = false
+    @State private var castOnDate = Date()
     @State private var photoFiles: [String] = []
     @State private var removedPhotoFiles: [String] = []
     @State private var pickerItems: [PhotosPickerItem] = []
@@ -325,6 +327,7 @@ struct ProjectEditView: View {
                 }
                 progressSection
                 deadlineSection
+                castOnSection
                 photoSection
             }
             .scrollContentBackground(.hidden)
@@ -405,6 +408,21 @@ struct ProjectEditView: View {
                     ? "Counts down on the project card. A reminder fires in the morning \(reminderDays) \(reminderDays == 1 ? "day" : "days") before the deadline."
                     : "The project card counts down the days left and flags the deadline when it passes.")
                  : "Turn on to set a target date and see a countdown on the project card.")
+        }
+    }
+
+    private var castOnSection: some View {
+        Section {
+            Toggle("Cast on date", isOn: $castOnOn.animation(.snappy))
+            if castOnOn {
+                DatePicker("Cast on", selection: $castOnDate, displayedComponents: .date)
+            }
+        } header: {
+            Text("Cast on")
+        } footer: {
+            Text(castOnOn
+                 ? "Recorded when you first reserved yarn — finished projects show how long this one was on the needles."
+                 : "Set automatically the first time you reserve yarn. Finished projects show how long they were on the needles.")
         }
     }
 
@@ -505,6 +523,12 @@ struct ProjectEditView: View {
         } else {
             reminderOn = false
         }
+        if let savedCastOn = project.castOnDate {
+            castOnOn = true
+            castOnDate = savedCastOn
+        } else {
+            castOnOn = false
+        }
         loadedExisting = true
     }
 
@@ -523,6 +547,7 @@ struct ProjectEditView: View {
         project.photoFiles = photoFiles
         project.deadline = deadlineOn ? deadline : nil
         project.deadlineReminderDays = deadlineOn && reminderOn ? reminderDays : nil
+        project.castOnDate = castOnOn ? castOnDate : nil
         if deadlineOn && reminderOn {
             store.requestReminderAuthorization()
         }

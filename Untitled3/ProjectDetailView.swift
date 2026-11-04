@@ -144,6 +144,16 @@ struct ProjectDetailView: View {
                 }
             }
 
+            if let bench = project.benchTimeCaption {
+                Label(bench, systemImage: "clock")
+                    .font(.caption)
+                    .foregroundStyle(Theme.muted)
+            } else if let castOnAgo = project.castOnAgoCaption {
+                Label(castOnAgo, systemImage: "clock")
+                    .font(.caption)
+                    .foregroundStyle(Theme.muted)
+            }
+
             if !project.isFinished, let progress = project.progressPercent {
                 VStack(alignment: .leading, spacing: 5) {
                     HStack {

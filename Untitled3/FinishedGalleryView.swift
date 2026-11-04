@@ -161,6 +161,12 @@ private struct FinishedCard: View {
                         .foregroundStyle(Theme.muted)
                 }
 
+                if let bench = project.benchTimeCaption {
+                    Text(bench)
+                        .font(.caption2)
+                        .foregroundStyle(Theme.muted)
+                }
+
                 if let grams = gramsText {
                     Text(grams)
                         .font(.caption2.weight(.semibold))
