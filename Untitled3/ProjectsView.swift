@@ -76,6 +76,15 @@ struct ProjectsView: View {
                     }
                     .accessibilityLabel("Pattern queue")
                 }
+                ToolbarItem(placement: .topBarLeading) {
+                    NavigationLink {
+                        FinishedGalleryView(store: store)
+                    } label: {
+                        Image(systemName: "photo.on.rectangle.angled")
+                            .foregroundStyle(Theme.terracotta)
+                    }
+                    .accessibilityLabel("Finished gallery")
+                }
                 ToolbarItem(placement: .topBarTrailing) {
                     Button {
                         showAdd = true
