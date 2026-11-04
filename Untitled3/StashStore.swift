@@ -34,7 +34,19 @@ final class StashStore: ObservableObject {
     /// The stash-down goal, a target total stash weight in kilograms.
     /// 0 means no goal is set.
     @Published var stashDownGoalKg: Double {
-        didSet { UserDefaults.standard.set(stashDownGoalKg, forKey: Self.stashDownGoalKey) }
+        didSet {
+            UserDefaults.standard.set(stashDownGoalKg, forKey: Self.stashDownGoalKey)
+            // The weekly nudge only exists while a goal is set, so a goal
+            // change re-evaluates the scheduled Sunday notification.
+            syncWeeklyNudge()
+        }
+    }
+    /// Whether the weekly Sunday stash-down notification is armed.
+    @Published var weeklyNudgeEnabled: Bool {
+        didSet {
+            UserDefaults.standard.set(weeklyNudgeEnabled, forKey: Self.weeklyNudgeEnabledKey)
+            syncWeeklyNudge()
+        }
     }
 
     private static let deadlineRemindersEnabledKey = "deadlineRemindersEnabled"
@@ -42,6 +54,7 @@ final class StashStore: ObservableObject {
     private static let lowEnabledKey = "lowRemindersEnabled"
     private static let lowThresholdKey = "lowReminderDefaultPct"
     private static let stashDownGoalKey = "stashDownGoalKg"
+    private static let weeklyNudgeEnabledKey = "weeklyStashNudgeEnabled"
 
     /// Choices offered for the low-yarn threshold, in percent of a full skein.
     static let lowThresholdChoices: [Double] = [10, 15, 20, 25, 30, 40, 50]
@@ -80,10 +93,12 @@ final class StashStore: ObservableObject {
         let enabled = UserDefaults.standard.object(forKey: Self.lowEnabledKey) as? Bool ?? true
         let threshold = UserDefaults.standard.object(forKey: Self.lowThresholdKey) as? Double ?? 25
         let goal = UserDefaults.standard.object(forKey: Self.stashDownGoalKey) as? Double ?? 0
+        let nudge = UserDefaults.standard.object(forKey: Self.weeklyNudgeEnabledKey) as? Bool ?? false
         _deadlineRemindersEnabled = Published(initialValue: deadlineEnabled)
         _lowRemindersEnabled = Published(initialValue: enabled)
         _defaultLowThresholdPct = Published(initialValue: threshold)
         _stashDownGoalKg = Published(initialValue: goal)
+        _weeklyNudgeEnabled = Published(initialValue: nudge)
         load()
         loadProjects()
         loadWishlist()
@@ -94,6 +109,7 @@ final class StashStore: ObservableObject {
         writeWidgetMirror()
         evaluateLowReminders()
         syncDeadlineReminders()
+        syncWeeklyNudge()
     }
 
     // MARK: Persistence
@@ -143,6 +159,9 @@ final class StashStore: ObservableObject {
         // Every project change (add, edit, finish, delete, restore) rebuilds
         // the scheduled deadline notifications from scratch.
         syncDeadlineReminders()
+        // A finished project changes last week's usage, so the weekly
+        // Sunday summary is rebuilt with fresh numbers too.
+        syncWeeklyNudge()
         // Keep the Home Screen widgets current with project changes too,
         // since the next-deadline widget mirrors this data.
         writeWidgetMirror()
@@ -812,6 +831,106 @@ final class StashStore: ObservableObject {
             )
             return DeadlineReminderSpec(request: request)
         }
+    }
+
+    // MARK: Weekly stash-down nudge
+
+    private static let weeklyNudgeID = "weekly-stash-nudge"
+
+    /// Grams of yarn consumed in the `days`-day window ending `daysAgo`
+    /// days before now, from the finished projects' consumed records.
+    /// Amounts recorded in length units convert through the yarn weight's
+    /// typical meters per 100 g.
+    func gramsUsed(days: Int, endingDaysAgo: Int) -> Double {
+        let calendar = Calendar.current
+        let now = Date()
+        guard let end = calendar.date(byAdding: .day, value: -endingDaysAgo, to: now),
+              let start = calendar.date(byAdding: .day, value: -days, to: end) else { return 0 }
+        var total = 0.0
+        for project in finishedProjects {
+            for item in project.consumed ?? [] where item.date > start && item.date <= end {
+                total += Self.grams(of: item)
+            }
+        }
+        return total
+    }
+
+    /// Whether any finished project recorded the yarn it consumed.
+    var hasUsageHistory: Bool {
+        finishedProjects.contains { !($0.consumed ?? []).isEmpty }
+    }
+
+    /// One-line summaries of last week's use against the 30-day pace —
+    /// shared by the Sunday notification and the Insights streak card.
+    struct WeeklyNudgeSummary {
+        let lastWeekGrams: Double
+        let weeklyPaceGrams: Double
+        var headline: String {
+            let used = Self.gramsText(lastWeekGrams)
+            let pace = Self.gramsText(weeklyPaceGrams)
+            if lastWeekGrams < 1 && weeklyPaceGrams < 1 {
+                return "No yarn recorded last week or in the last month."
+            }
+            if weeklyPaceGrams < 1 {
+                return "You used \(used) last week — the start of a habit."
+            }
+            if lastWeekGrams < 1 {
+                return "No yarn recorded last week — your pace averages \(pace) a week."
+            }
+            if lastWeekGrams >= weeklyPaceGrams {
+                return "You used \(used) last week — ahead of your \(pace)-a-week pace."
+            }
+            return "You used \(used) last week — just under your \(pace)-a-week pace."
+        }
+        var detail: String {
+            lastWeekGrams < 1
+                ? "Pick a skein off the shelf and cast something on."
+                : "Every finished project nudges the stash toward your goal."
+        }
+        private static func gramsText(_ grams: Double) -> String {
+            grams >= 1000
+                ? String(format: "%.1f kg", grams / 1000)
+                : String(format: "%.0f g", grams)
+        }
+    }
+
+    /// Last week's use against the 30-day weekly pace, for the current data.
+    var weeklyNudgeSummary: WeeklyNudgeSummary {
+        WeeklyNudgeSummary(
+            lastWeekGrams: gramsUsed(days: 7, endingDaysAgo: 0),
+            weeklyPaceGrams: gramsUsed(days: 30, endingDaysAgo: 0) / 30 * 7
+        )
+    }
+
+    /// Rebuilds the weekly Sunday notification. It only exists when the user
+    /// has set a stash-down goal and has recorded history; otherwise any
+    /// previously scheduled nudge is cancelled. The body summarises last
+    /// week's yarn use against the 30-day momentum and is refreshed whenever
+    /// projects or the goal change.
+    func syncWeeklyNudge() {
+        let center = UNUserNotificationCenter.current()
+        center.removePendingNotificationRequests(withIdentifiers: [Self.weeklyNudgeID])
+
+        guard weeklyNudgeEnabled, stashDownGoalKg > 0, hasUsageHistory else { return }
+
+        let summary = weeklyNudgeSummary
+        let content = UNMutableNotificationContent()
+        content.title = "Stash-down check-in"
+        content.body = "\(summary.headline) \(summary.detail)"
+        content.sound = .default
+
+        // Every Sunday at 10 in the morning, repeating.
+        var components = DateComponents()
+        components.weekday = 1 // Sunday
+        components.hour = 10
+        components.minute = 0
+
+        let request = UNNotificationRequest(
+            identifier: Self.weeklyNudgeID,
+            content: content,
+            trigger: UNCalendarNotificationTrigger(dateMatching: components, repeats: true)
+        )
+        center.add(request)
     }
 
     // MARK: Photos

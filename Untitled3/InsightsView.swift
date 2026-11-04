@@ -589,6 +589,10 @@ struct InsightsView: View {
                 Text(momentumDifferenceText)
                     .font(.caption.weight(.medium))
                     .foregroundStyle(Theme.ink)
+
+                Divider()
+
+                streakCounter
             } else {
                 Text("Finish a project and record its yarn to see how fast your stash is shrinking.")
                     .font(.subheadline)
@@ -596,6 +600,81 @@ struct InsightsView: View {
             }
 
             Text("All figures are user-entered estimates.")
+                .font(.caption2)
+                .foregroundStyle(Theme.muted)
+        }
+    }
+
+    // MARK: Used-yarn streak
+
+    /// Yarn used per calendar week across the last 12 weeks, oldest first.
+    private var weeklyUsage: [Bool] {
+        let calendar = Calendar.current
+        let thisWeek = calendar.dateInterval(of: .weekOfYear, for: Date())?.start ?? Date()
+        var weeks: [Bool] = []
+        for offset in stride(from: -11, through: 0, by: 1) {
+            guard let weekStart = calendar.date(byAdding: .weekOfYear, value: offset, to: thisWeek),
+                  let weekEnd = calendar.date(byAdding: .day, value: 7, to: weekStart) else {
+                weeks.append(false)
+                continue
+            }
+            var used = false
+            outer: for project in finishedProjects {
+                for item in project.consumed ?? [] where item.date >= weekStart && item.date < weekEnd {
+                    used = true
+                    break outer
+                }
+            }
+            weeks.append(used)
+        }
+        return weeks
+    }
+
+    /// Consecutive weeks with yarn used. The current week is still in
+    /// progress, so an empty current week doesn't break a running streak.
+    private var usedWeekStreak: Int {
+        let weeks = weeklyUsage
+        var streak = 0
+        var index = weeks.count - 1
+        if let last = weeks.last, !last { index -= 1 }
+        while index >= 0, weeks[index] {
+            streak += 1
+            index -= 1
+        }
+        return streak
+    }
+
+    /// The small habit loop under the momentum card: a row of week dots —
+    /// one per week, filled when yarn was used — with the streak count.
+    private var streakCounter: some View {
+        let weeks = weeklyUsage
+        let streak = usedWeekStreak
+        return VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 8) {
+                Image(systemName: "flame")
+                    .font(.subheadline)
+                    .foregroundStyle(Theme.terracotta)
+                Text(streak == 0
+                     ? "No streak yet"
+                     : streak == 1 ? "1-week streak" : "\(streak)-week streak")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(Theme.ink)
+                Spacer(minLength: 0)
+                Text("Last \(weeks.count) weeks")
+                    .font(.caption2)
+                    .foregroundStyle(Theme.muted)
+            }
+
+            HStack(spacing: 6) {
+                ForEach(weeks.indices, id: \.self) { index in
+                    Circle()
+                        .fill(weeks[index] ? Theme.teal : Theme.tealSoft)
+                        .frame(width: index == weeks.count - 1 ? 12 : 10,
+                               height: index == weeks.count - 1 ? 12 : 10)
+                }
+            }
+
+            Text("A dot fills for every week you used yarn — consecutive weeks make a streak.")
                 .font(.caption2)
                 .foregroundStyle(Theme.muted)
         }

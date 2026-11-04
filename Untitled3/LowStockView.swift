@@ -258,6 +258,24 @@ struct LowStockView: View {
                 }
             }
 
+            Divider()
+
+            Toggle(isOn: Binding(
+                get: { store.weeklyNudgeEnabled },
+                set: { enabled in
+                    store.weeklyNudgeEnabled = enabled
+                    if enabled { store.requestReminderAuthorization() }
+                }
+            )) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Weekly stash nudge")
+                        .font(.subheadline)
+                    Text("Every Sunday morning, see how much yarn you used last week against your 30-day pace. Needs a stash-down goal and recorded history.")
+                        .font(.caption)
+                        .foregroundStyle(Theme.muted)
+                }
+            }
+
             VStack(alignment: .leading, spacing: 6) {
                 HStack {
                     Text("Default threshold")
