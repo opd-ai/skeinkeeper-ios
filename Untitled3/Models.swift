@@ -235,6 +235,35 @@ extension Project {
         return days == 1 ? "Casted on 1 day ago" : "Casted on \(days) days ago"
     }
 
+    /// Days between cast on and bind off for a finished project;
+    /// nil when either date is missing.
+    var benchDays: Int? {
+        guard isFinished, let castOn = castOnDate, let finishedDate else { return nil }
+        let calendar = Calendar.current
+        return calendar.dateComponents(
+            [.day],
+            from: calendar.startOfDay(for: castOn),
+            to: calendar.startOfDay(for: finishedDate)
+        ).day
+    }
+
+    /// Human duration text for a number of days, e.g. "6 weeks".
+    static func durationText(forDays days: Int) -> String {
+        let clamped = max(0, days)
+        if clamped < 1 { return "less than a day" }
+        if clamped < 7 { return clamped == 1 ? "1 day" : "\(clamped) days" }
+        if clamped < 30 {
+            let weeks = max(1, Int((Double(clamped) / 7).rounded()))
+            return weeks == 1 ? "1 week" : "\(weeks) weeks"
+        }
+        if clamped < 365 {
+            let months = max(1, Int((Double(clamped) / 30.44).rounded()))
+            return months == 1 ? "1 month" : "\(months) months"
+        }
+        let years = max(1, Int((Double(clamped) / 365.25).rounded()))
+        return years == 1 ? "1 year" : "\(years) years"
+    }
+
     /// How long a finished project was on the needles,
     /// e.g. "On the needles for 6 weeks"; nil when no
     /// cast-on date is recorded.
@@ -246,23 +275,7 @@ extension Project {
             from: calendar.startOfDay(for: castOn),
             to: calendar.startOfDay(for: finishedDate)
         ).day ?? 0
-
-        let text: String
-        if days < 1 {
-            text = "less than a day"
-        } else if days < 7 {
-            text = days == 1 ? "1 day" : "\(days) days"
-        } else if days < 30 {
-            let weeks = max(1, Int((Double(days) / 7).rounded()))
-            text = weeks == 1 ? "1 week" : "\(weeks) weeks"
-        } else if days < 365 {
-            let months = max(1, Int((Double(days) / 30.44).rounded()))
-            text = months == 1 ? "1 month" : "\(months) months"
-        } else {
-            let years = max(1, Int((Double(days) / 365.25).rounded()))
-            text = years == 1 ? "1 year" : "\(years) years"
-        }
-        return "On the needles for \(text)"
+        return "On the needles for \(Self.durationText(forDays: days))"
     }
 }
 

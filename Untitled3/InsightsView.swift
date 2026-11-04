@@ -130,6 +130,7 @@ struct InsightsView: View {
                 if !finishedProjects.isEmpty {
                     historyCard
                     yearsCard
+                    benchCard
                 }
 
                 if entries.isEmpty {
@@ -534,6 +535,87 @@ struct InsightsView: View {
             }
         }
         .frame(height: 158, alignment: .bottom)
+    }
+
+    // MARK: Bench time
+
+    /// Finished projects with both a cast-on and a bind-off date.
+    private var benchProjects: [(name: String, days: Int)] {
+        finishedProjects.compactMap { project in
+            guard let days = project.benchDays else { return nil }
+            return (name: project.name.isEmpty ? "Untitled project" : project.name, days: days)
+        }
+    }
+
+    /// Mean bench time across the dated finished projects, in days.
+    private var averageBenchDays: Int? {
+        let stats = benchProjects
+        guard !stats.isEmpty else { return nil }
+        let total = stats.reduce(0) { $0 + max(0, $1.days) }
+        return Int((Double(total) / Double(stats.count)).rounded())
+    }
+
+    private var fastestBench: (name: String, days: Int)? {
+        benchProjects.min { max(0, $0.days) < max(0, $1.days) }
+    }
+
+    private var longestBench: (name: String, days: Int)? {
+        benchProjects.max { max(0, $0.days) < max(0, $1.days) }
+    }
+
+    private var benchCard: some View {
+        card {
+            cardTitle("Bench time", icon: "hourglass")
+
+            if let average = averageBenchDays {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(Project.durationText(forDays: average))
+                        .font(.system(.title2, design: .serif).weight(.bold))
+                        .foregroundStyle(Theme.teal)
+                    Text("average across \(benchProjects.count) finished \(benchProjects.count == 1 ? "project" : "projects")")
+                        .font(.caption)
+                        .foregroundStyle(Theme.muted)
+                }
+
+                Divider()
+
+                if let fastest = fastestBench {
+                    benchRow(icon: "hare", label: "Fastest", name: fastest.name, days: fastest.days)
+                }
+                if let longest = longestBench {
+                    benchRow(icon: "tortoise", label: "Longest", name: longest.name, days: longest.days)
+                }
+            } else {
+                Text("Record cast-on dates on finished projects to see how long they took.")
+                    .font(.subheadline)
+                    .foregroundStyle(Theme.muted)
+            }
+
+            Text("All figures are user-entered estimates.")
+                .font(.caption2)
+                .foregroundStyle(Theme.muted)
+        }
+    }
+
+    private func benchRow(icon: String, label: String, name: String, days: Int) -> some View {
+        HStack(spacing: 10) {
+            Image(systemName: icon)
+                .font(.subheadline)
+                .foregroundStyle(Theme.terracotta)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(label)
+                    .font(.caption2)
+                    .foregroundStyle(Theme.muted)
+                Text(name)
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(Theme.ink)
+                    .lineLimit(1)
+            }
+            Spacer(minLength: 0)
+            Text(Project.durationText(forDays: days))
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(Theme.teal)
+        }
     }
 
     private func historyRow(_ project: Project) -> some View {
