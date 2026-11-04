@@ -10,7 +10,10 @@ import SwiftUI
 struct LowStockView: View {
     @Environment(\.dismiss) private var dismiss
     @EnvironmentObject private var lock: AppLockController
+    @EnvironmentObject private var pro: ProManager
     @ObservedObject var store: StashStore
+
+    @State private var showPaywall = false
 
     var body: some View {
         NavigationStack {
@@ -48,6 +51,9 @@ struct LowStockView: View {
         }
         .preferredColorScheme(.light)
         .tint(Theme.teal)
+        .sheet(isPresented: $showPaywall) {
+            ProPaywallView()
+        }
     }
 
     // MARK: Rows
@@ -122,15 +128,26 @@ struct LowStockView: View {
                 get: { lock.isEnabled },
                 set: { enabled in
                     if enabled {
-                        lock.requestEnable()
+                        // The privacy lock is a Pro feature: turning it on
+                        // opens the paywall until Pro is unlocked.
+                        if !pro.isPro {
+                            showPaywall = true
+                        } else {
+                            lock.requestEnable()
+                        }
                     } else {
                         lock.disable()
                     }
                 }
             )) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("Lock Skeinkeeper")
-                        .font(.subheadline)
+                    HStack(spacing: 6) {
+                        Text("Lock Skeinkeeper")
+                            .font(.subheadline)
+                        if !pro.isPro {
+                            ProRibbon()
+                        }
+                    }
                     Text("Ask for Face ID whenever the app opens or returns from the background. Your device passcode works as a fallback.")
                         .font(.caption)
                         .foregroundStyle(Theme.muted)
@@ -261,4 +278,5 @@ private var sampleCard: some View {
 #Preview {
     LowStockView(store: StashStore())
         .environmentObject(AppLockController())
+        .environmentObject(ProManager())
 }

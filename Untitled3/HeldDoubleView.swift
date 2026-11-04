@@ -10,9 +10,11 @@ import SwiftUI
 /// and the total available meters across both yarns.
 struct HeldDoubleView: View {
     @ObservedObject var store: StashStore
+    @EnvironmentObject private var pro: ProManager
 
     @State private var firstID: UUID?
     @State private var secondID: UUID?
+    @State private var showPaywall = false
 
     private var sortedEntries: [YarnEntry] {
         store.entries.sorted { $0.dateAdded > $1.dateAdded }
@@ -82,6 +84,10 @@ struct HeldDoubleView: View {
         .scrollContentBackground(.hidden)
         .navigationTitle("Held double")
         .navigationBarTitleDisplayMode(.inline)
+        .proRibbon()
+        .sheet(isPresented: $showPaywall) {
+            ProPaywallView()
+        }
     }
 
     // MARK: - Pickers
@@ -90,17 +96,35 @@ struct HeldDoubleView: View {
         let entry = position == 1 ? first : second
         let selection = position == 1 ? $firstID : $secondID
 
-        return Menu {
-            Picker(position == 1 ? "First yarn" : "Second yarn", selection: selection) {
-                Text("None").tag(UUID?.none)
-                ForEach(sortedEntries) { candidate in
-                    Text(candidate.name.isEmpty ? "Untitled yarn" : candidate.name)
-                        .tag(UUID?.some(candidate.id))
+        return Group {
+            if pro.isPro {
+                Menu {
+                    Picker(position == 1 ? "First yarn" : "Second yarn", selection: selection) {
+                        Text("None").tag(UUID?.none)
+                        ForEach(sortedEntries) { candidate in
+                            Text(candidate.name.isEmpty ? "Untitled yarn" : candidate.name)
+                                .tag(UUID?.some(candidate.id))
+                        }
+                    }
+                    .pickerStyle(.inline)
+                } label: {
+                    pickerLabel(entry, position: position)
                 }
+            } else {
+                // Held double is a Pro tool: the screen stays browsable, but
+                // choosing a yarn opens the paywall until Pro is unlocked.
+                Button {
+                    showPaywall = true
+                } label: {
+                    pickerLabel(entry, position: position)
+                }
+                .buttonStyle(.plain)
             }
-            .pickerStyle(.inline)
-        } label: {
-            HStack(spacing: 12) {
+        }
+    }
+
+    private func pickerLabel(_ entry: YarnEntry?, position: Int) -> some View {
+        HStack(spacing: 12) {
                 Group {
                     if let color = entry?.colorPreset?.color {
                         Circle().fill(color)
@@ -142,11 +166,10 @@ struct HeldDoubleView: View {
                 Image(systemName: "chevron.up.down")
                     .font(.footnote)
                     .foregroundStyle(Theme.muted)
-            }
-            .padding(12)
-            .background(RoundedRectangle(cornerRadius: 18).fill(Theme.card))
-            .shadow(color: .black.opacity(0.05), radius: 5, y: 2)
         }
+        .padding(12)
+        .background(RoundedRectangle(cornerRadius: 18).fill(Theme.card))
+        .shadow(color: .black.opacity(0.05), radius: 5, y: 2)
     }
 
     private var swapRow: some View {
@@ -271,5 +294,6 @@ struct HeldDoubleView: View {
 #Preview {
     NavigationStack {
         HeldDoubleView(store: StashStore())
+            .environmentObject(ProManager())
     }
 }

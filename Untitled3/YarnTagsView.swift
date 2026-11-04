@@ -11,8 +11,10 @@ import UIKit
 
 struct YarnTagsView: View {
     @ObservedObject var store: StashStore
+    @EnvironmentObject private var pro: ProManager
 
     @State private var shareURL: URL?
+    @State private var showPaywall = false
 
     private var entries: [YarnEntry] { store.entries }
 
@@ -61,14 +63,30 @@ struct YarnTagsView: View {
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 Button {
+                    // Printing tags as a PDF is a Pro tool; the tags
+                    // themselves stay free to view and share as images.
+                    if !pro.isPro {
+                        showPaywall = true
+                        return
+                    }
                     shareURL = Self.makeTagsPDF(entries: entries, photos: photosByEntry)
                 } label: {
                     Label("Share as PDF", systemImage: "printer")
+                        .overlay(alignment: .topTrailing) {
+                            if !pro.isPro {
+                                ProRibbon()
+                                    .scaleEffect(0.8)
+                                    .offset(x: 14, y: -5)
+                            }
+                        }
                 }
-                .disabled(entries.isEmpty)
+                .disabled(entries.isEmpty && pro.isPro)
             }
         }
         .background(shareSheet)
+        .sheet(isPresented: $showPaywall) {
+            ProPaywallView()
+        }
     }
 
     // MARK: Pieces

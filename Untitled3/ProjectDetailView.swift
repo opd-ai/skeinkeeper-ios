@@ -8,6 +8,7 @@ import SwiftUI
 struct ProjectDetailView: View {
     let projectID: UUID
     @ObservedObject var store: StashStore
+    @EnvironmentObject private var pro: ProManager
 
     @Environment(\.dismiss) private var dismiss
     @State private var showReserve = false
@@ -290,6 +291,9 @@ struct ProjectDetailView: View {
                         .foregroundStyle(Theme.muted)
                 }
                 Spacer()
+                if !pro.isPro {
+                    ProRibbon()
+                }
                 Image(systemName: "chevron.right")
                     .font(.caption.weight(.semibold))
                     .foregroundStyle(Theme.muted)
@@ -740,5 +744,6 @@ struct FinishProjectView: View {
 #Preview {
     NavigationStack {
         ProjectDetailView(projectID: UUID(), store: StashStore())
+            .environmentObject(ProManager())
     }
 }

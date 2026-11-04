@@ -11,6 +11,7 @@ import SwiftUI
 struct Untitled3App: App {
     @StateObject private var lock = AppLockController()
     @StateObject private var store = StashStore()
+    @StateObject private var pro = ProManager()
     @Environment(\.scenePhase) private var scenePhase
 
     /// The onboarding runs only once: the sample-or-empty choice is applied
@@ -22,6 +23,7 @@ struct Untitled3App: App {
         WindowGroup {
             ContentView(store: store)
                 .environmentObject(lock)
+                .environmentObject(pro)
                 .overlay {
                     if lock.isLocked {
                         AppLockScreen(lock: lock)

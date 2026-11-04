@@ -8,10 +8,12 @@ import SwiftUI
 struct StripingPlannerView: View {
     let projectID: UUID
     @ObservedObject var store: StashStore
+    @EnvironmentObject private var pro: ProManager
 
     @Environment(\.dismiss) private var dismiss
     @State private var shareImage: UIImage?
     @State private var showShare = false
+    @State private var showPaywall = false
 
     private var project: Project? {
         store.projects.first { $0.id == projectID }
@@ -59,15 +61,23 @@ struct StripingPlannerView: View {
         .background(Theme.cream.ignoresSafeArea())
         .navigationTitle("Striping planner")
         .navigationBarTitleDisplayMode(.inline)
+        .proRibbon()
+        .sheet(isPresented: $showPaywall) {
+            ProPaywallView()
+        }
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 Button {
+                    if !pro.isPro {
+                        showPaywall = true
+                        return
+                    }
                     shareImage = makeShareImage(for: project)
                     if shareImage != nil { showShare = true }
                 } label: {
                     Image(systemName: "square.and.arrow.up")
                 }
-                .disabled(planRows(for: project).isEmpty)
+                .disabled(planRows(for: project).isEmpty && pro.isPro)
                 .accessibilityLabel("Share plan as image")
             }
         }
@@ -247,26 +257,40 @@ struct StripingPlannerView: View {
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 6)
             } else {
-                Menu {
-                    ForEach(candidates) { entry in
-                        Button {
-                            store.addStripe(entryID: entry.id, for: project.id)
-                        } label: {
-                            HStack(spacing: 6) {
-                                Circle()
-                                    .fill(entry.colorPreset?.color ?? Theme.muted)
-                                    .frame(width: 10, height: 10)
-                                Text("\(entry.name.isEmpty ? "Untitled yarn" : entry.name) · ≈ \(YarnEntry.formatAmount(store.availableMeters(for: entry))) m")
+                let addColorLabel = Label("Add a color", systemImage: "plus")
+                    .font(.subheadline.weight(.semibold))
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 12)
+                    .background(Capsule().fill(Theme.teal))
+                    .foregroundStyle(.white)
+
+                Group {
+                    if pro.isPro {
+                        Menu {
+                            ForEach(candidates) { entry in
+                                Button {
+                                    store.addStripe(entryID: entry.id, for: project.id)
+                                } label: {
+                                    HStack(spacing: 6) {
+                                        Circle()
+                                            .fill(entry.colorPreset?.color ?? Theme.muted)
+                                            .frame(width: 10, height: 10)
+                                        Text("\(entry.name.isEmpty ? "Untitled yarn" : entry.name) · ≈ \(YarnEntry.formatAmount(store.availableMeters(for: entry))) m")
+                                    }
+                                }
                             }
+                        } label: {
+                            addColorLabel
+                        }
+                    } else {
+                        // The planner is a Pro tool: the screen stays browsable,
+                        // but adding colors opens the paywall until Pro is unlocked.
+                        Button {
+                            showPaywall = true
+                        } label: {
+                            addColorLabel
                         }
                     }
-                } label: {
-                    Label("Add a color", systemImage: "plus")
-                        .font(.subheadline.weight(.semibold))
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 12)
-                        .background(Capsule().fill(Theme.teal))
-                        .foregroundStyle(.white)
                 }
             }
         }

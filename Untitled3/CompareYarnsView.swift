@@ -7,8 +7,10 @@ import SwiftUI
 
 struct CompareYarnsView: View {
     @ObservedObject var store: StashStore
+    @EnvironmentObject private var pro: ProManager
 
     @State private var selectedIDs: [UUID] = []
+    @State private var showPaywall = false
 
     private var allEntries: [YarnEntry] {
         store.entries.sorted { $0.dateAdded > $1.dateAdded }
@@ -39,6 +41,10 @@ struct CompareYarnsView: View {
         .scrollContentBackground(.hidden)
         .navigationTitle("Compare yarns")
         .navigationBarTitleDisplayMode(.inline)
+        .proRibbon()
+        .sheet(isPresented: $showPaywall) {
+            ProPaywallView()
+        }
     }
 
     // MARK: - Picker
@@ -80,6 +86,12 @@ struct CompareYarnsView: View {
     }
 
     private func toggle(_ id: UUID) {
+        // Compare is a Pro tool: the screen stays browsable, but picking
+        // skeins opens the paywall until Pro is unlocked.
+        guard pro.isPro else {
+            showPaywall = true
+            return
+        }
         if let index = selectedIDs.firstIndex(of: id) {
             selectedIDs.remove(at: index)
         } else if selectedIDs.count < 3 {
@@ -285,5 +297,6 @@ struct CompareYarnsView: View {
 #Preview {
     NavigationStack {
         CompareYarnsView(store: StashStore())
+            .environmentObject(ProManager())
     }
 }

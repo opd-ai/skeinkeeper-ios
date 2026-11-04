@@ -7,6 +7,7 @@ import SwiftUI
 
 struct StashHomeView: View {
     @ObservedObject var store: StashStore
+    @EnvironmentObject private var pro: ProManager
 
     @State private var searchText = ""
     @State private var filterWeight: YarnWeight?
@@ -155,6 +156,13 @@ struct StashHomeView: View {
                     } label: {
                         Image(systemName: "rectangle.split.2x1")
                             .foregroundStyle(Theme.teal)
+                            .overlay(alignment: .topTrailing) {
+                                if !pro.isPro {
+                                    ProRibbon()
+                                        .scaleEffect(0.8)
+                                        .offset(x: 13, y: -6)
+                                }
+                            }
                     }
                     .accessibilityLabel("Compare yarns")
                     NavigationLink {
@@ -176,6 +184,13 @@ struct StashHomeView: View {
                     } label: {
                         Image(systemName: "arrow.triangle.merge")
                             .foregroundStyle(Theme.teal)
+                            .overlay(alignment: .topTrailing) {
+                                if !pro.isPro {
+                                    ProRibbon()
+                                        .scaleEffect(0.8)
+                                        .offset(x: 13, y: -6)
+                                }
+                            }
                     }
                     .accessibilityLabel("Held double")
                 }
@@ -712,4 +727,5 @@ struct PhotoThumb: View {
 
 #Preview {
     StashHomeView(store: StashStore())
+        .environmentObject(ProManager())
 }
