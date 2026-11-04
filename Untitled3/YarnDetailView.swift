@@ -54,6 +54,7 @@ struct YarnDetailView: View {
                 titleBlock(for: entry)
                 amountCard(for: entry)
                 factsCard(for: entry)
+                substitutionsCard(for: entry)
                 if !entry.notes.isEmpty {
                     notesCard(for: entry)
                 }
@@ -275,6 +276,61 @@ struct YarnDetailView: View {
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 11)
+    }
+
+    /// A small 'Could substitute' list: same-weight stash entries whose
+    /// fiber complements this one and whose available meters come close.
+    private func substitutionsCard(for entry: YarnEntry) -> some View {
+        let hints = SubstitutionHints.substitutes(for: entry, in: store)
+        return Group {
+            if !hints.isEmpty {
+                VStack(alignment: .leading, spacing: 10) {
+                    Text("Could substitute")
+                        .font(.caption)
+                        .foregroundStyle(Theme.muted)
+                    ForEach(hints) { hint in
+                        NavigationLink {
+                            YarnDetailView(entryID: hint.entry.id, store: store)
+                        } label: {
+                            HStack(spacing: 10) {
+                                Circle()
+                                    .fill(hint.entry.colorPreset?.color ?? Theme.muted)
+                                    .frame(width: 12, height: 12)
+                                    .overlay(Circle().strokeBorder(.white, lineWidth: 1.5))
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(hint.entry.name.isEmpty ? "Untitled yarn" : hint.entry.name)
+                                        .font(.subheadline)
+                                        .foregroundStyle(Theme.ink)
+                                        .lineLimit(1)
+                                    Text(hint.reason)
+                                        .font(.caption2)
+                                        .foregroundStyle(Theme.muted)
+                                }
+                                Spacer(minLength: 8)
+                                Text("≈ \(YardagePlanner.format(hint.availableMeters))")
+                                    .font(.caption.weight(.medium))
+                                    .foregroundStyle(Theme.teal)
+                                Image(systemName: "chevron.right")
+                                    .font(.caption2.weight(.semibold))
+                                    .foregroundStyle(Theme.muted.opacity(0.6))
+                            }
+                        }
+                        .buttonStyle(.plain)
+                        if hint.id != hints.last?.id {
+                            Divider()
+                        }
+                    }
+                    Divider()
+                    Text("Estimates depend entirely on the amounts you entered and typical yarn averages — not a guarantee.")
+                        .font(.caption2)
+                        .foregroundStyle(Theme.muted)
+                }
+                .padding(14)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(RoundedRectangle(cornerRadius: 18).fill(Theme.card))
+                .shadow(color: .black.opacity(0.05), radius: 6, y: 3)
+            }
+        }
     }
 
     private func notesCard(for entry: YarnEntry) -> some View {

@@ -156,7 +156,7 @@ struct StashDivingView: View {
                         combosSection
                     }
                     if !closeSingles.isEmpty {
-                        singlesSection(title: "Close call", candidates: closeSingles, readyStyle: false)
+                        singlesSection(title: "Close call", candidates: closeSingles, readyStyle: false, withSubstitutionHints: true)
                     }
                     if !weightGroups.isEmpty {
                         weightsSection
@@ -217,18 +217,68 @@ struct StashDivingView: View {
             .foregroundStyle(Theme.muted)
     }
 
-    private func singlesSection(title: String, candidates: [DiveCandidate], readyStyle: Bool) -> some View {
+    private func singlesSection(title: String, candidates: [DiveCandidate], readyStyle: Bool, withSubstitutionHints: Bool = false) -> some View {
         VStack(alignment: .leading, spacing: 10) {
             sectionTitle(title, count: candidates.count)
             VStack(spacing: 10) {
                 ForEach(candidates) { candidate in
-                    NavigationLink {
-                        YarnDetailView(entryID: candidate.entry.id, store: store)
-                    } label: {
-                        candidateCard(candidate, readyStyle: readyStyle)
+                    VStack(spacing: 8) {
+                        NavigationLink {
+                            YarnDetailView(entryID: candidate.entry.id, store: store)
+                        } label: {
+                            candidateCard(candidate, readyStyle: readyStyle)
+                        }
+                        .buttonStyle(.plain)
+                        if withSubstitutionHints {
+                            substitutionHints(for: candidate.entry)
+                        }
                     }
-                    .buttonStyle(.plain)
                 }
+            }
+        }
+    }
+
+    /// A small 'Could substitute' list shown under close-call skeins:
+    /// same-weight yarns whose fiber complements and whose available
+    /// meters come close to the skein's own.
+    private func substitutionHints(for entry: YarnEntry) -> some View {
+        let hints = SubstitutionHints.substitutes(for: entry, in: store, limit: 2)
+        return Group {
+            if !hints.isEmpty {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("Could substitute")
+                        .font(.caption2.weight(.bold))
+                        .foregroundStyle(Theme.muted)
+                    ForEach(hints) { hint in
+                        NavigationLink {
+                            YarnDetailView(entryID: hint.entry.id, store: store)
+                        } label: {
+                            HStack(spacing: 8) {
+                                Circle()
+                                    .fill(hint.entry.colorPreset?.color ?? Theme.muted)
+                                    .frame(width: 12, height: 12)
+                                    .overlay(Circle().strokeBorder(.white, lineWidth: 1.5))
+                                Text(hint.entry.name.isEmpty ? "Untitled yarn" : hint.entry.name)
+                                    .font(.subheadline)
+                                    .foregroundStyle(Theme.ink)
+                                    .lineLimit(1)
+                                Spacer(minLength: 8)
+                                Text("≈ \(YardagePlanner.format(hint.availableMeters))")
+                                    .font(.caption.weight(.medium))
+                                    .foregroundStyle(Theme.teal)
+                                Image(systemName: "chevron.right")
+                                    .font(.caption2.weight(.semibold))
+                                    .foregroundStyle(Theme.muted.opacity(0.6))
+                            }
+                        }
+                        .buttonStyle(.plain)
+                        if hint.id != hints.last?.id {
+                            Divider()
+                        }
+                    }
+                }
+                .padding(10)
+                .background(RoundedRectangle(cornerRadius: 12).fill(Theme.tealSoft))
             }
         }
     }
