@@ -66,6 +66,7 @@ struct StashHomeView: View {
         store.entries
             .sorted { $0.dateAdded > $1.dateAdded }
             .filter { entry in
+                if filterFavoritesOnly, !entry.isFavorite { return false }
                 if !searchText.isEmpty {
                     let q = searchText.lowercased()
                     let hit = entry.name.lowercased().contains(q)
