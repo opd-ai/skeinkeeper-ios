@@ -94,4 +94,45 @@ enum SubstitutionHints {
             .prefix(limit)
             .map(\.hint)
     }
+
+    /// One or two stash entries that would suit a queued pattern's planned
+    /// yarn: same yarn weight, complementary fiber family, at least one
+    /// fresh-skein equivalent of the yarn left, and closest in color family.
+    /// Best fiber matches first, then color, then the largest amount left.
+    static func matches(forPlannedYarn entry: YarnEntry, in store: StashStore, limit: Int = 2) -> [SubstitutionHint] {
+        let minimum = entry.freshSkeinAmount / max(entry.weight.metersPer100g, 1) * 100
+        let ownFamily = FiberFamily.of(entry.fiber)
+        let ownColor = entry.colorPreset?.family
+
+        var scored: [(hint: SubstitutionHint, score: Int, colorMatch: Bool)] = []
+        for other in store.entries
+        where other.id != entry.id && other.weight == entry.weight {
+            let meters = availableMeters(of: other, in: store)
+            guard meters >= minimum else { continue }
+            let family = FiberFamily.of(other.fiber)
+            let score: Int
+            let reason: String
+            if ownFamily != .unknown, family == ownFamily {
+                score = 2
+                reason = "Same \(ownFamily.rawValue.lowercased())"
+            } else if ownFamily != .unknown, family != .unknown {
+                score = 1
+                reason = "Complementary fiber"
+            } else {
+                score = 0
+                reason = "Same weight"
+            }
+            let colorMatch = ownColor != nil && other.colorPreset?.family == ownColor
+            scored.append((SubstitutionHint(entry: other, availableMeters: meters, reason: reason), score, colorMatch))
+        }
+
+        return scored
+            .sorted {
+                if $0.score != $1.score { return $0.score > $1.score }
+                if $0.colorMatch != $1.colorMatch { return $0.colorMatch }
+                return $0.hint.availableMeters > $1.hint.availableMeters
+            }
+            .prefix(limit)
+            .map(\.hint)
+    }
 }

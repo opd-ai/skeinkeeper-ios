@@ -137,54 +137,109 @@ private struct QueueRowView: View {
         return URL(string: url)?.host ?? url
     }
 
+    /// One or two stash yarns that would suit this pattern's planned yarn.
+    private var stashMatches: [SubstitutionHint] {
+        guard let entry else { return [] }
+        return SubstitutionHints.matches(forPlannedYarn: entry, in: store)
+    }
+
     var body: some View {
-        HStack(alignment: .center, spacing: 12) {
-            Text("\(position)")
-                .font(.system(.title2, design: .serif).weight(.bold))
-                .foregroundStyle(Theme.teal)
-                .frame(width: 30, alignment: .center)
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(alignment: .center, spacing: 12) {
+                Text("\(position)")
+                    .font(.system(.title2, design: .serif).weight(.bold))
+                    .foregroundStyle(Theme.teal)
+                    .frame(width: 30, alignment: .center)
 
-            VStack(alignment: .leading, spacing: 3) {
-                Text(item.name.isEmpty ? "Untitled pattern" : item.name)
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(Theme.ink)
-                    .lineLimit(2)
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(item.name.isEmpty ? "Untitled pattern" : item.name)
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(Theme.ink)
+                        .lineLimit(2)
 
-                HStack(spacing: 8) {
-                    if let host = hostText {
-                        Label(host, systemImage: "link")
-                            .font(.caption)
-                            .foregroundStyle(Theme.muted)
-                            .lineLimit(1)
-                    }
-                    if let entry {
-                        HStack(spacing: 4) {
-                            Circle()
-                                .fill(entry.colorPreset?.color ?? Theme.muted)
-                                .frame(width: 10, height: 10)
-                                .overlay(Circle().strokeBorder(.white, lineWidth: 1))
-                            Text(entry.name.isEmpty ? "Untitled yarn" : entry.name)
+                    HStack(spacing: 8) {
+                        if let host = hostText {
+                            Label(host, systemImage: "link")
                                 .font(.caption)
                                 .foregroundStyle(Theme.muted)
                                 .lineLimit(1)
                         }
+                        if let entry {
+                            HStack(spacing: 4) {
+                                Circle()
+                                    .fill(entry.colorPreset?.color ?? Theme.muted)
+                                    .frame(width: 10, height: 10)
+                                    .overlay(Circle().strokeBorder(.white, lineWidth: 1))
+                                Text(entry.name.isEmpty ? "Untitled yarn" : entry.name)
+                                    .font(.caption)
+                                    .foregroundStyle(Theme.muted)
+                                    .lineLimit(1)
+                            }
+                        }
                     }
                 }
+
+                Spacer(minLength: 8)
+
+                Button {
+                    store.castOnQueueItem(item)
+                } label: {
+                    Text("Cast on")
+                        .font(.caption.weight(.semibold))
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 6)
+                        .background(Capsule().fill(Theme.teal))
+                        .foregroundStyle(.white)
+                }
+                .buttonStyle(.plain)
             }
 
-            Spacer(minLength: 8)
+            if !stashMatches.isEmpty {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("Could use from your stash")
+                        .font(.caption2)
+                        .foregroundStyle(Theme.muted)
 
-            Button {
-                store.castOnQueueItem(item)
-            } label: {
-                Text("Cast on")
-                    .font(.caption.weight(.semibold))
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 6)
-                    .background(Capsule().fill(Theme.teal))
-                    .foregroundStyle(.white)
+                    ForEach(stashMatches) { hint in
+                        NavigationLink {
+                            YarnDetailView(entryID: hint.entry.id, store: store)
+                        } label: {
+                            HStack(spacing: 8) {
+                                Circle()
+                                    .fill(hint.entry.colorPreset?.color ?? Theme.muted)
+                                    .frame(width: 10, height: 10)
+                                    .overlay(Circle().strokeBorder(.white, lineWidth: 1))
+
+                                Text(hint.entry.name.isEmpty ? "Untitled yarn" : hint.entry.name)
+                                    .font(.caption)
+                                    .foregroundStyle(Theme.ink)
+                                    .lineLimit(1)
+
+                                Spacer(minLength: 8)
+
+                                Text(hint.reason)
+                                    .font(.caption2)
+                                    .foregroundStyle(Theme.muted)
+                                    .lineLimit(1)
+
+                                Text("≈ \(YardagePlanner.format(hint.availableMeters))")
+                                    .font(.caption.weight(.medium))
+                                    .foregroundStyle(Theme.teal)
+
+                                Image(systemName: "chevron.right")
+                                    .font(.caption2.weight(.semibold))
+                                    .foregroundStyle(Theme.muted.opacity(0.6))
+                            }
+                        }
+                        .buttonStyle(.plain)
+                    }
+
+                    Text("Estimates depend on the amounts you entered.")
+                        .font(.caption2)
+                        .foregroundStyle(Theme.muted)
+                }
+                .padding(.top, 2)
             }
-            .buttonStyle(.plain)
         }
         .padding(14)
         .background(RoundedRectangle(cornerRadius: 16).fill(Theme.card))
