@@ -152,6 +152,13 @@ struct StashHomeView: View {
                     }
                     .accessibilityLabel("Stash diving")
                     NavigationLink {
+                        YarnPhotoWallView(store: store)
+                    } label: {
+                        Image(systemName: "photo.on.rectangle.angled")
+                            .foregroundStyle(Theme.teal)
+                    }
+                    .accessibilityLabel("Photo wall")
+                    NavigationLink {
                         CompareYarnsView(store: store)
                     } label: {
                         Image(systemName: "rectangle.split.2x1")
