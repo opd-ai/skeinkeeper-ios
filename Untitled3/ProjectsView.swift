@@ -42,6 +42,15 @@ struct ProjectsView: View {
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
                     NavigationLink {
+                        WIPDashboardView(store: store)
+                    } label: {
+                        Image(systemName: "clipboard")
+                            .foregroundStyle(Theme.teal)
+                    }
+                    .accessibilityLabel("WIP dashboard")
+                }
+                ToolbarItem(placement: .topBarLeading) {
+                    NavigationLink {
                         RowCounterView(store: store)
                     } label: {
                         Image(systemName: "number.square")
