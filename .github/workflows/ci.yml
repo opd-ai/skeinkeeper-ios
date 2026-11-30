@@ -16,7 +16,7 @@ concurrency:
 jobs:
   build-test-launch:
     name: Build, test, and launch
-    runs-on: macos-26
+    runs-on: xcode-27
     timeout-minutes: 60
     steps:
       - name: Check out source
@@ -50,9 +50,9 @@ jobs:
           simulator_udid="$(xcrun simctl list devices available --json | python3 -c '
           import json, sys
           devices = json.load(sys.stdin)["devices"]
-          for runtime in sorted(devices, reverse=True):
-              if runtime.startswith("com.apple.CoreSimulator.SimRuntime.iOS-"):
-                  for device in devices[runtime]:
+          for runtime, runtime_devices in devices.items():
+              if runtime == "com.apple.CoreSimulator.SimRuntime.iOS-27-1":
+                  for device in runtime_devices:
                       if device.get("isAvailable") and device["name"].startswith("iPhone"):
                           print(device["udid"])
                           raise SystemExit(0)

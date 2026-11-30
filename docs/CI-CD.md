@@ -2,13 +2,13 @@
 
 ## Continuous integration
 
-`.github/workflows/ci.yml` runs on pushes and pull requests targeting `main`. It uses a GitHub-hosted `macos-26` runner with Xcode `27.1`, resolves Swift packages, caches Xcode's package caches, and runs `xcodebuild test` for the `Untitled3` scheme on an available iPhone simulator. It then installs and launches the app, captures a screenshot and launch output, and uploads them as the `simulator-launch-evidence` workflow artifact. The workflow does not use signing secrets and disables code signing for simulator builds, so pull requests can run without release credentials.
+`.github/workflows/ci.yml` runs on pushes and pull requests targeting `main`. It uses GitHub's `xcode-27` macOS runner with Xcode `27.1`, resolves Swift packages, caches Xcode's package caches, and runs `xcodebuild test` for the `Untitled3` scheme on an available iPhone simulator using the iOS 27.1 runtime. It then installs and launches the app, captures a screenshot and launch output, and uploads them as the `simulator-launch-evidence` workflow artifact. The workflow does not use signing secrets and disables code signing for simulator builds, so pull requests can run without release credentials.
 
 The project currently has no Swift Package Manager or CocoaPods dependencies; the cache and resolution steps are included so dependency additions can be handled by CI.
 
 ## TestFlight delivery
 
-`.github/workflows/release.yml` runs for tags beginning with `v` (for example, `v1.0.0`) and can also be started manually from the Actions tab. It uses the same pinned macOS and Xcode versions. It imports an Apple Distribution certificate into a temporary keychain, installs the app and widget App Store provisioning profiles, archives and exports a signed IPA, and uploads it to App Store Connect with Xcode's bundled `altool` using an App Store Connect API key. `altool` avoids adding a third-party uploader. A final `always()` cleanup step deletes the temporary keychain and signing/key files.
+`.github/workflows/release.yml` runs for tags beginning with `v` (for example, `v1.0.0`) and can also be started manually from the Actions tab. It uses the same `xcode-27` runner and Xcode `27.1` pin. It imports an Apple Distribution certificate into a temporary keychain, installs the app and widget App Store provisioning profiles, archives and exports a signed IPA, and uploads it to App Store Connect with Xcode's bundled `altool` using an App Store Connect API key. `altool` avoids adding a third-party uploader. A final `always()` cleanup step deletes the temporary keychain and signing/key files.
 
 The archive uses the bundle identifiers currently in the Xcode project:
 
