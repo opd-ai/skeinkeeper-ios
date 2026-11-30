@@ -219,6 +219,13 @@ struct StashHomeView: View {
                     .accessibilityLabel("Held double")
                 }
                 ToolbarItemGroup(placement: .topBarTrailing) {
+                    NavigationLink {
+                        SearchEverythingView(store: store)
+                    } label: {
+                        Image(systemName: "magnifyingglass")
+                            .foregroundStyle(Theme.teal)
+                    }
+                    .accessibilityLabel("Search everything")
                     Button {
                         showLowStock = true
                     } label: {

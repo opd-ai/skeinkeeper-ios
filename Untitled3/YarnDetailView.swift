@@ -55,6 +55,7 @@ struct YarnDetailView: View {
                 titleBlock(for: entry)
                 amountCard(for: entry)
                 factsCard(for: entry)
+                usedByCard(for: entry)
                 substitutionsCard(for: entry)
                 if !entry.notes.isEmpty {
                     notesCard(for: entry)
@@ -318,6 +319,103 @@ struct YarnDetailView: View {
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 11)
+    }
+
+    // MARK: Used by
+
+    /// One finished project that took yarn from this entry.
+    private struct YarnUsage: Identifiable {
+        /// The project's id, so each usage row has a stable identity.
+        let id: UUID
+        let name: String
+        let finishedDate: Date?
+        /// Grams this project took from the entry, converted from the
+        /// amount recorded at finish time.
+        let grams: Double
+    }
+
+    /// Every finished project that consumed this entry, newest first,
+    /// derived from the projects' consumed records matched by entry id.
+    private func usages(for entry: YarnEntry) -> [YarnUsage] {
+        store.finishedProjects.compactMap { project in
+            let items = (project.consumed ?? []).filter { $0.entryID == entry.id }
+            guard !items.isEmpty else { return nil }
+            return YarnUsage(
+                id: project.id,
+                name: project.name.isEmpty ? "Untitled project" : project.name,
+                finishedDate: project.finishedDate,
+                grams: items.reduce(0.0) { $0 + StashStore.grams(of: $1) }
+            )
+        }
+    }
+
+    /// Shows which finished projects used this skein, and how much of it
+    /// has left the entry into projects in total. Hidden when nothing did.
+    @ViewBuilder
+    private func usedByCard(for entry: YarnEntry) -> some View {
+        let usages = usages(for: entry)
+        if !usages.isEmpty {
+            let total = usages.reduce(0.0) { $0 + $1.grams }
+            VStack(alignment: .leading, spacing: 10) {
+                Text("Used by")
+                    .font(.caption)
+                    .foregroundStyle(Theme.muted)
+                ForEach(usages) { usage in
+                    HStack(spacing: 10) {
+                        Image(systemName: "scissors")
+                            .font(.caption2)
+                            .foregroundStyle(Theme.teal)
+                            .frame(width: 14)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(usage.name)
+                                .font(.subheadline)
+                                .foregroundStyle(Theme.ink)
+                                .lineLimit(1)
+                            Text(Self.finishedText(usage.finishedDate))
+                                .font(.caption2)
+                                .foregroundStyle(Theme.muted)
+                        }
+                        Spacer(minLength: 8)
+                        Text(Self.gramText(usage.grams))
+                            .font(.caption.weight(.medium))
+                            .foregroundStyle(Theme.teal)
+                    }
+                    if usage.id != usages.last?.id {
+                        Divider()
+                    }
+                }
+                Divider()
+                HStack {
+                    Text("Total used from this skein")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(Theme.teal)
+                    Spacer()
+                    Text(Self.gramText(total))
+                        .font(.subheadline.weight(.bold))
+                        .foregroundStyle(Theme.teal)
+                }
+                Text("Figures come from the amounts you recorded when each project was finished — estimates, not a guarantee.")
+                    .font(.caption2)
+                    .foregroundStyle(Theme.muted)
+            }
+            .padding(14)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(RoundedRectangle(cornerRadius: 18).fill(Theme.card))
+            .shadow(color: .black.opacity(0.05), radius: 6, y: 3)
+        }
+    }
+
+    /// "Finished 3 Mar 2025", or a plain fallback when no date is recorded.
+    private static func finishedText(_ date: Date?) -> String {
+        guard let date else { return "Finish date not recorded" }
+        return "Finished \(Project.deadlineDateFormatter.string(from: date))"
+    }
+
+    /// Grams as "450 g" or "1.24 kg", matching the rest of the app.
+    private static func gramText(_ grams: Double) -> String {
+        grams >= 1000
+            ? String(format: "%.2f kg", grams / 1000)
+            : String(format: "%.0f g", grams)
     }
 
     /// A small 'Could substitute' list: same-weight stash entries whose
